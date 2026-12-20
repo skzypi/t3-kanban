@@ -70,7 +70,7 @@ final class SettingsView: NSView {
 
         let phone = ChoiceRow(title: "Tablica z telefonu (przez T3)", options: [("Tak", true), ("Nie", false)],
                               selected: config?.phoneAccess ?? false, enabled: hasConfig,
-                              hint: "Telefon: aplikacja T3 → wątek z tablicą → panel przeglądarki. Serwer nie zasypia (~55 MB).")
+                              hint: "Telefon: aplikacja T3 → wątek z tablicą → panel przeglądarki → localhost:3780. Serwer nie zasypia (~55 MB).")
         phone.onSelect = { [weak self, weak idle] on in
             idle?.setEnabled(!on)
             self?.update { $0.phoneAccess = on }
@@ -196,6 +196,9 @@ final class ChoiceRow<Value: Equatable>: NSStackView {
             let h = NSTextField(labelWithString: hint)
             h.font = Theme.font(11, .regular)
             h.textColor = Theme.muted.withAlphaComponent(0.7)
+            h.lineBreakMode = .byWordWrapping
+            h.maximumNumberOfLines = 3
+            h.preferredMaxLayoutWidth = 372
             addArrangedSubview(h)
         }
         select(selected)

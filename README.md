@@ -45,7 +45,7 @@ Turn on **Tablica z telefonu (przez T3)** in ⚙. The board server then never go
 
 | What | Where |
 |---|---|
-| Settings | ⚙ in the popover footer: start at login, open the board when T3 Code starts, full board in an app window or the browser, what the icon shows (both counters / only "to answer" / a dot), server sleep after 5 / 10 / 30 min, restart server, show log, quit. Stored in `~/Library/Application Support/T3 Kanban/config.json` (`openBoardOnT3Launch`, `fullBoardIn`, `iconStyle`, `idleExitMinutes`); updating keeps them. |
+| Settings | ⚙ in the popover footer: start at login, open the board when T3 Code starts, full board in an app window or the browser, what the icon shows (both counters / only "to answer" / a dot), server sleep after 5 / 10 / 30 min, board from the phone (server never sleeps), restart server, show log, quit. Stored in `~/Library/Application Support/T3 Kanban/config.json` (`openBoardOnT3Launch`, `fullBoardIn`, `iconStyle`, `idleExitMinutes`, `phoneAccess`); updating keeps them. |
 | Your data (manual card moves) | `~/Library/Application Support/T3 Kanban/data/` |
 | Server log | `~/Library/Logs/T3 Kanban/server.log` |
 
@@ -80,7 +80,7 @@ Tablica kanban sesji [T3 Code](https://t3.codes) z aplikacją w pasku menu macOS
 - Klik w ikonę: kompaktowa tablica z wyborem projektu. Klik w kartę otwiera sesję w przeglądarce.
 - **Pełna tablica** otwiera się w oknie aplikacji albo, jeśli wolisz, w przeglądarce; jest też pod <http://localhost:3780>. Przeciągaj karty, żeby poprawić automatyczne sortowanie.
 - Pełna tablica otwiera się sama przy każdym starcie T3 Code (można wyłączyć w ustawieniach).
-- **⚙** w stopce okienka: ustawienia (start przy logowaniu, gdzie otwierać tablicę, co pokazuje ikona, po ilu minutach usypiać serwer, restart serwera, log, zakończenie).
+- **⚙** w stopce okienka: ustawienia (start przy logowaniu, gdzie otwierać tablicę, co pokazuje ikona, po ilu minutach usypiać serwer, tablica z telefonu (serwer nie zasypia), restart serwera, log, zakończenie).
 - Tylko odczyt: baza T3 nie jest zmieniana. Wszystko zostaje na Twoim Macu.
 
 ### Na telefonie
