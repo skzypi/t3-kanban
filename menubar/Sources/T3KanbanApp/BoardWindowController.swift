@@ -5,6 +5,7 @@ import KanbanCore
 /// "Pełna tablica" in an app window: the browser board (`http://localhost:3780`) in a web view.
 /// The window and its page exist only while it is open, so a closed window costs no memory and
 /// does not keep the on-demand server awake. Size and position are remembered by AppKit.
+/// The app shows a Dock icon only while this window is open.
 @MainActor
 final class BoardWindowController: NSObject, NSWindowDelegate {
     static let defaultSize = NSSize(width: 1200, height: 800)
@@ -26,7 +27,11 @@ final class BoardWindowController: NSObject, NSWindowDelegate {
     @discardableResult
     func show() async -> Bool {
         let window = self.window ?? makeWindow()
-        NSApp.activate()
+        // While the window is open the app is a regular one: Dock icon, Cmd-Tab, and it may come
+        // to the front even when opened without a click in this app (e.g. on T3 Code's launch).
+        NSApp.setActivationPolicy(.regular)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await server.ensureRunning()
         guard await server.waitUntilHealthy(timeout: 8) else {
@@ -92,5 +97,7 @@ final class BoardWindowController: NSObject, NSWindowDelegate {
         webView = nil
         window = nil
         showingBoard = false
+        // Back to menu bar only: no Dock icon without the window.
+        NSApp.setActivationPolicy(.accessory)
     }
 }

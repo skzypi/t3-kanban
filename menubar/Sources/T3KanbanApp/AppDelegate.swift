@@ -168,6 +168,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Click on the Dock icon (shown while the board window is open): bring the board window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Task { _ = await boardWindow.show() }
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         server.stopIfOwned()
     }
