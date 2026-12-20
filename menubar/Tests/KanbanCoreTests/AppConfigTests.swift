@@ -51,6 +51,18 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(c.idleExitMinutes, 10)
         XCTAssertEqual(c.idleExitMs, 600_000)
         XCTAssertFalse(c.phoneAccess)
+        XCTAssertTrue(c.checkForUpdates)
+    }
+    func testCheckForUpdatesInvalidFallsBackToTrue() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","checkForUpdates":"no"}"#))
+        XCTAssertTrue(c.checkForUpdates)
+    }
+    func testCheckForUpdatesFalseRoundTrips() throws {
+        let file = try write(#"{"repoPath":"/r","nodePath":"/n"}"#)
+        var c = try AppConfig.load(from: file)
+        c.checkForUpdates = false
+        try c.save(to: file)
+        XCTAssertFalse(try AppConfig.load(from: file).checkForUpdates)
     }
     func testReadsPhoneAccess() throws {
         let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","phoneAccess":true}"#))

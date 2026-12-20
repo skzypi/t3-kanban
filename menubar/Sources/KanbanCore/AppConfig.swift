@@ -20,6 +20,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var idleExitMinutes: Int
     /// Keep the board server always up, so the board can be opened from the phone through T3.
     public var phoneAccess: Bool
+    /// Look for a newer build on public `main` (one anonymous request a day). Off = no requests.
+    public var checkForUpdates: Bool
 
     public static let idleExitMinuteChoices = [5, 10, 30]
     public static let defaultIdleExitMinutes = ServerPlan.idleExitMs / 60_000
@@ -31,7 +33,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public init(repoPath: String, nodePath: String, openBoardOnT3Launch: Bool,
                 fullBoardIn: BoardTarget = .window, iconStyle: IconStyle = .both,
                 idleExitMinutes: Int = AppConfig.defaultIdleExitMinutes,
-                phoneAccess: Bool = false) {
+                phoneAccess: Bool = false,
+                checkForUpdates: Bool = true) {
         self.repoPath = repoPath
         self.nodePath = nodePath
         self.openBoardOnT3Launch = openBoardOnT3Launch
@@ -39,6 +42,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.iconStyle = iconStyle
         self.idleExitMinutes = Self.idleExitMinuteChoices.contains(idleExitMinutes) ? idleExitMinutes : Self.defaultIdleExitMinutes
         self.phoneAccess = phoneAccess
+        self.checkForUpdates = checkForUpdates
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,7 +57,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
             fullBoardIn: optional(String.self, .fullBoardIn).flatMap(BoardTarget.init(rawValue:)) ?? .window,
             iconStyle: optional(String.self, .iconStyle).flatMap(IconStyle.init(rawValue:)) ?? .both,
             idleExitMinutes: optional(Int.self, .idleExitMinutes) ?? Self.defaultIdleExitMinutes,
-            phoneAccess: optional(Bool.self, .phoneAccess) ?? false)
+            phoneAccess: optional(Bool.self, .phoneAccess) ?? false,
+            checkForUpdates: optional(Bool.self, .checkForUpdates) ?? true)
     }
 
     public static var fileURL: URL {
