@@ -43,8 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   showBoard: { [weak self] in await self?.openFullBoard() ?? false })
         watcher.start()
 
-        // The icon reads T3's database itself; the server starts only when a board is opened.
+        // The icon reads T3's database itself; the server starts only when a board is opened,
+        // or always when phone access is on (keep-alive at launch and on every tick).
+        poller.onTick = { [weak self] in
+            guard let server = self?.server else { return }
+            Task { await server.keepAlive() }
+        }
         poller.start()
+        Task { await server.keepAlive() }
         // Development aids: "1" = popover content in a window, "board" = the full board window.
         switch ProcessInfo.processInfo.environment["T3K_DEBUG_WINDOW"] {
         case "1": popover.showInWindow()
@@ -55,10 +61,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// A change from the settings panel: save it, then hand it to the parts that use it.
-    /// The idle time reaches the server at its next start. Returns a Polish error if saving failed.
+    /// The idle time reaches the server at its next start; the phone switch applies at once. Returns a Polish error if saving failed.
     private func apply(_ next: AppConfig) -> String? {
+        let phoneChanged = next.phoneAccess != config?.phoneAccess
         config = next
         server.config = next
+        if phoneChanged { Task { await server.applyPhoneAccessChange() } }
         watcher.openBoard = next.openBoardOnT3Launch
         status.style = next.iconStyle
         do {

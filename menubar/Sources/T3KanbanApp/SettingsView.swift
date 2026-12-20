@@ -66,7 +66,17 @@ final class SettingsView: NSView {
         errorLabel.lineBreakMode = .byWordWrapping
         errorLabel.maximumNumberOfLines = 3
 
-        let rows = NSStackView(views: [login, t3, target, icon, idle, errorLabel])
+        idle.setEnabled(hasConfig && !(config?.phoneAccess ?? false))
+
+        let phone = ChoiceRow(title: "Tablica z telefonu (przez T3)", options: [("Tak", true), ("Nie", false)],
+                              selected: config?.phoneAccess ?? false, enabled: hasConfig,
+                              hint: "Telefon: aplikacja T3 → wątek z tablicą → panel przeglądarki. Serwer nie zasypia (~55 MB).")
+        phone.onSelect = { [weak self, weak idle] on in
+            idle?.setEnabled(!on)
+            self?.update { $0.phoneAccess = on }
+        }
+
+        let rows = NSStackView(views: [login, t3, target, icon, idle, phone, errorLabel])
         rows.orientation = .vertical
         rows.alignment = .leading
         rows.spacing = 20
@@ -192,6 +202,8 @@ final class ChoiceRow<Value: Equatable>: NSStackView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    func setEnabled(_ enabled: Bool) { buttons.forEach { $0.isEnabled = enabled } }
 
     func select(_ value: Value) {
         for (b, v) in zip(buttons, values) { b.isChosen = v == value }

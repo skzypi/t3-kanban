@@ -93,6 +93,34 @@ final class ServerManager {
         }
     }
 
+    /// Phone access on: called at launch and every poll tick; starts the server when nothing answers.
+    /// A healthy server (also one started by hand) is left alone.
+    func keepAlive() async {
+        guard config?.phoneAccess == true else { return }
+        adoptPreviousServerIfAny()
+        let healthy = await isHealthy()
+        if healthy { clearStartError() }
+        if ServerPlan.keepAlive(phoneAccess: config?.phoneAccess == true, healthy: healthy,
+                                ownsRunningProcess: ownsRunningProcess) {
+            start()
+        }
+    }
+
+    /// The ⚙ phone switch changed (`config` already holds the new value): restart our own server so
+    /// its idle exit matches; start one only when turned on and nothing answers. Never stops a foreign server.
+    func applyPhoneAccessChange() async {
+        adoptPreviousServerIfAny()
+        switch ServerPlan.onPhoneAccessChange(on: config?.phoneAccess == true, ownsRunningProcess: ownsRunningProcess) {
+        case .restartOwned:
+            stopIfOwned()
+            start()
+        case .start:
+            if !(await isHealthy()) && !ownsRunningProcess { start() }
+        default:
+            break
+        }
+    }
+
     func restart() async {
         adoptPreviousServerIfAny()
         let healthy = await isHealthy()
@@ -145,7 +173,7 @@ final class ServerManager {
         try? FileManager.default.createDirectory(at: Self.dataURL, withIntermediateDirectories: true)
         var env = ProcessInfo.processInfo.environment
         env["T3K_DATA_DIR"] = Self.dataURL.path
-        env["T3K_IDLE_EXIT_MS"] = String(config.idleExitMs)
+        env["T3K_IDLE_EXIT_MS"] = String(config.serverIdleExitMs)
         p.environment = env
         if let log = Self.openLog() {
             p.standardOutput = log

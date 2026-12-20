@@ -25,7 +25,11 @@ If you use a menu bar manager (Bartender, Ice, Icey…), it may hide the new ico
 ## Known limitations
 
 - **T3 Code updates can break the board.** It reads T3's internal database, which is not a public API. If the counts or cards look wrong after a T3 update, the fix belongs in `src/threads.sql` (the only query against T3's tables, used by the board and the menu bar app).
-- **Node runs only while a board is open.** The menu bar icon reads T3's database itself. The board server (`server.js`) starts when you open the popover or the full board and stops after 10 minutes without requests (5 / 10 / 30 in ⚙); the first open after that takes about a second. A board left in the background longer shows "Tablica śpi" until you click the menu bar icon or the board window.
+- **Node runs only while a board is open** (unless phone access is on in ⚙). The menu bar icon reads T3's database itself. The board server (`server.js`) starts when you open the popover or the full board and stops after 10 minutes without requests (5 / 10 / 30 in ⚙); the first open after that takes about a second. A board left in the background longer shows "Tablica śpi" until you click the menu bar icon or the board window.
+
+## On the phone
+
+Turn on **Tablica z telefonu (przez T3)** in ⚙. The board server then never goes to sleep (about 55 MB of memory) and the app restarts it if it stops. On the phone: T3 Code iPhone app → a thread → browser panel → `localhost:3780`, through T3's tunnel.
 
 ## Columns
 
@@ -78,6 +82,12 @@ Tablica kanban sesji [T3 Code](https://t3.codes) z aplikacją w pasku menu macOS
 - Pełna tablica otwiera się sama przy każdym starcie T3 Code (można wyłączyć w ustawieniach).
 - **⚙** w stopce okienka: ustawienia (start przy logowaniu, gdzie otwierać tablicę, co pokazuje ikona, po ilu minutach usypiać serwer, restart serwera, log, zakończenie).
 - Tylko odczyt: baza T3 nie jest zmieniana. Wszystko zostaje na Twoim Macu.
+
+### Na telefonie
+
+1. W ⚙ włącz **Tablica z telefonu (przez T3)**. Serwer tablicy przestaje zasypiać (ok. 55 MB pamięci), a aplikacja sama go podnosi, gdyby padł.
+2. Zainstaluj aplikację T3 Code na iPhonie i zaloguj się.
+3. Otwórz wątek, panel przeglądarki i wpisz `localhost:3780`. Połączenie idzie przez tunel T3.
 
 ### Instalacja
 

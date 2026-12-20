@@ -7,6 +7,8 @@ final class BoardPoller {
     static let interval: TimeInterval = 5
 
     var onUpdate: (IconState) -> Void = { _ in }
+    /// Called at each timer fire (every `interval` seconds), e.g. to keep the server up.
+    var onTick: () -> Void = {}
     private(set) var state: IconState = .idle
     /// Why the icon shows "!" (Polish), nil when fine.
     private(set) var problem: String?
@@ -25,7 +27,10 @@ final class BoardPoller {
     func start() {
         pollNow()
         timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pollNow() }
+            MainActor.assumeIsolated {
+                self?.pollNow()
+                self?.onTick()
+            }
         }
     }
 
