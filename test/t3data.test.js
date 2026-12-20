@@ -29,7 +29,7 @@ function fixture() {
   addThread('settled', 'p1', { settledAt: now });
   addThread('oldsettled', 'p1', { settledAt: '2020-01-01T00:00:00.000Z' });
   db.exec(`INSERT INTO orchestration_v2_projection_runs VALUES ('r1','a',1,'running'),('r2','a',2,'completed')`);
-  db.exec(`INSERT INTO orchestration_v2_projection_runtime_requests VALUES ('q1','orphan','pending','${now}'),('q2','a','resolved','${now}')`);
+  db.exec(`INSERT INTO orchestration_v2_projection_runtime_requests VALUES ('q1','orphan','pending','${now}'),('q2','a','resolved','${now}'),('q3','settled','cancelled','${now}'),('q4','oldsettled','expired','${now}')`);
   db.exec(`INSERT INTO orchestration_v2_projection_messages VALUES
     ('m1','a','assistant',0,'2026-01-01','{"text":"Stare?"}'),
     ('m2','a','assistant',0,'2026-01-02','{"text":"Nowe."}'),
@@ -52,6 +52,7 @@ test('readThreads filters and maps', () => {
   assert.equal(byId.orphan.lastAssistantText, null);
   assert.equal(byId.orphan.runStatus, null);
   assert.equal(byId.settled.settled, true);
+  assert.equal(byId.settled.pendingRequest, false); // cancelled is not open
   assert.equal(byId.a.settled, false);
 });
 

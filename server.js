@@ -20,8 +20,11 @@ const overrides = createOverrideStore(join(DATA_DIR, 'overrides.json'));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
 function buildCards() {
+  const threads = readThreads(DB);
+  // An empty list (fresh or unreadable DB) says nothing about which sessions are gone: skip pruning.
+  if (threads.length > 0) overrides.prune(threads.map((t) => t.id));
   const ovs = overrides.get();
-  return readThreads(DB).map((t) => {
+  return threads.map((t) => {
     const auto = autoColumn(t);
     const { column, overridden } = applyOverride(auto, ovs[t.id]);
     return { id: t.id, projectId: t.projectId, projectName: t.projectName, title: t.title, updatedAt: t.updatedAt, model: t.model, column, auto, overridden, snoozed: t.snoozed };
@@ -43,10 +46,20 @@ const send = (res, status, body, type = 'application/json; charset=utf-8') => {
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 };
 
+const MAX_BODY = 10_000;
+class BodyTooLarge extends Error {}
+
+// Hard limit: reject on Content-Length up front, and stop reading as soon as the running total passes MAX_BODY.
 async function readJson(req) {
-  let raw = '';
-  for await (const chunk of req) { raw += chunk; if (raw.length > 10_000) throw new Error('body too large'); }
-  return JSON.parse(raw);
+  if (Number(req.headers['content-length']) > MAX_BODY) throw new BodyTooLarge('body too large');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new BodyTooLarge('body too large');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 const server = createServer(async (req, res) => {
@@ -73,6 +86,11 @@ const server = createServer(async (req, res) => {
     }
     send(res, 405, { error: 'method not allowed' });
   } catch (err) {
+    if (err instanceof BodyTooLarge) {
+      res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', connection: 'close' });
+      res.end(JSON.stringify({ error: 'body too large' }), () => req.destroy());
+      return;
+    }
     send(res, 500, { error: String(err?.message || err) });
   }
 });
