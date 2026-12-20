@@ -14,10 +14,19 @@ public enum ServerPlan {
 
     // MARK: Phone access (keep the server up)
 
+    /// After this many failed starts in a row, `keepAlive` slows down to one start per `slowStartInterval`.
+    public static let fastStartAttempts = 3
+    public static let slowStartInterval: TimeInterval = 60
+
     /// Periodic check while phone access is on: true = start the server now. Starts only when
     /// nothing answers and we do not own a booting process (same rule as `onHealthCheck`).
-    public static func keepAlive(phoneAccess: Bool, healthy: Bool, ownsRunningProcess: Bool) -> Bool {
-        phoneAccess && onHealthCheck(healthy: healthy, ownsRunningProcess: ownsRunningProcess) == .start
+    /// Back-off: from `fastStartAttempts` failed starts in a row, at most one start per `slowStartInterval`
+    /// (`lastStart` = time of the last keep-alive start); a healthy server resets `failedStarts` to 0.
+    public static func keepAlive(phoneAccess: Bool, healthy: Bool, ownsRunningProcess: Bool,
+                                 failedStarts: Int = 0, lastStart: Date? = nil, now: Date = Date()) -> Bool {
+        guard phoneAccess, onHealthCheck(healthy: healthy, ownsRunningProcess: ownsRunningProcess) == .start else { return false }
+        guard failedStarts >= fastStartAttempts, let lastStart else { return true }
+        return now.timeIntervalSince(lastStart) >= slowStartInterval
     }
 
     /// The ⚙ switch changed: restart our own server so its idle-exit setting matches the new value;

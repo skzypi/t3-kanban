@@ -27,6 +27,35 @@ final class ServerPlanTests: XCTestCase {
         XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: true)) // still booting
         XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: false, healthy: false, ownsRunningProcess: false))
     }
+    func testKeepAliveFirstStartsAreImmediate() {
+        let now = Date()
+        for failed in 0..<ServerPlan.fastStartAttempts {
+            XCTAssertTrue(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: false,
+                                               failedStarts: failed, lastStart: now.addingTimeInterval(-5), now: now))
+        }
+    }
+    func testKeepAliveBacksOffAfterRepeatedFailures() {
+        let now = Date()
+        func run(_ ago: TimeInterval) -> Bool {
+            ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: false,
+                                 failedStarts: 3, lastStart: now.addingTimeInterval(-ago), now: now)
+        }
+        XCTAssertFalse(run(5))
+        XCTAssertFalse(run(59))
+        XCTAssertTrue(run(60))
+        XCTAssertTrue(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: false,
+                                           failedStarts: 9, lastStart: nil, now: now))
+    }
+    func testKeepAliveBackOffNeverOverridesOtherRules() {
+        let now = Date()
+        let old = now.addingTimeInterval(-600)
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: true, healthy: true, ownsRunningProcess: false,
+                                            failedStarts: 5, lastStart: old, now: now))
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: true,
+                                            failedStarts: 5, lastStart: old, now: now))
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: false, healthy: false, ownsRunningProcess: false,
+                                            failedStarts: 5, lastStart: old, now: now))
+    }
     func testPhoneAccessChangeRestartsOwned() {
         XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: true, ownsRunningProcess: true), .restartOwned)
         XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: false, ownsRunningProcess: true), .restartOwned)
