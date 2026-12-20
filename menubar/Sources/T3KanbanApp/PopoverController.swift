@@ -119,7 +119,7 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
             gearButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
             signature.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
             signature.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
-            markHost.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
+            centeredMark(markHost, in: bar),
             markHost.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
             // Never over its neighbours: the mark truncates instead.
             markHost.leadingAnchor.constraint(greaterThanOrEqualTo: full.trailingAnchor, constant: 8),
@@ -127,6 +127,13 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
         ])
         refreshMark()
         return bar
+    }
+
+    /// Centred when it fits; the neighbour bounds win when it does not.
+    private func centeredMark(_ view: NSView, in bar: NSView) -> NSLayoutConstraint {
+        let c = view.centerXAnchor.constraint(equalTo: bar.centerXAnchor)
+        c.priority = .defaultHigh
+        return c
     }
 
     private func refreshMark() {
