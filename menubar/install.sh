@@ -12,18 +12,22 @@ if [[ -z "$NODE" ]]; then
 fi
 
 # BEGIN write_config
-# Writes config.json with JSON.stringify, so paths containing " or \ stay valid JSON.
+# Updates config.json with JSON.stringify, so paths containing " or \ stay valid JSON.
+# Only repoPath and nodePath change: settings saved by the app (and unknown keys) are kept.
+# A missing or corrupt file starts fresh; openBoardOnT3Launch is on unless it is exactly false.
 # Values go in through the environment, never into the JS source.
-# Args: file, repoPath, nodePath, openBoardOnT3Launch ("false" = off, anything else = on).
+# Args: file, repoPath, nodePath.
 write_config() {
   local tmp="$1.tmp.$$"
-  T3K_CFG_REPO="$2" T3K_CFG_NODE="$3" T3K_CFG_OPEN="$4" "$3" -e '
+  T3K_CFG_FILE="$1" T3K_CFG_REPO="$2" T3K_CFG_NODE="$3" "$3" -e '
+    const fs = require("node:fs");
     const e = process.env;
-    process.stdout.write(JSON.stringify({
-      repoPath: e.T3K_CFG_REPO,
-      nodePath: e.T3K_CFG_NODE,
-      openBoardOnT3Launch: e.T3K_CFG_OPEN !== "false",
-    }, null, 2) + "\n");
+    let old = {};
+    try { old = JSON.parse(fs.readFileSync(e.T3K_CFG_FILE, "utf8")); } catch {}
+    if (!old || typeof old !== "object" || Array.isArray(old)) old = {};
+    const cfg = { ...old, repoPath: e.T3K_CFG_REPO, nodePath: e.T3K_CFG_NODE,
+      openBoardOnT3Launch: old.openBoardOnT3Launch !== false };
+    process.stdout.write(JSON.stringify(cfg, null, 2) + "\n");
   ' > "$tmp" && mv "$tmp" "$1"
 }
 # END write_config
@@ -55,11 +59,7 @@ mkdir -p "$CFG_DIR/data"
 if [[ -f "$REPO/data/overrides.json" && ! -f "$CFG_DIR/data/overrides.json" ]]; then
   cp "$REPO/data/overrides.json" "$CFG_DIR/data/overrides.json"
 fi
-OPEN_BOARD=true
-if [[ -f "$CFG" ]]; then
-  OPEN_BOARD="$(plutil -extract openBoardOnT3Launch raw -o - "$CFG" 2>/dev/null || echo true)"
-fi
-write_config "$CFG" "$REPO" "$NODE" "$OPEN_BOARD"
+write_config "$CFG" "$REPO" "$NODE"
 
 [[ -z "${T3K_SKIP_OPEN:-}" ]] && open "$DEST"
 echo "Installed: $DEST"
