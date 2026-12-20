@@ -35,4 +35,62 @@ final class AppConfigTests: XCTestCase {
     func testFileURLLocation() {
         XCTAssertTrue(AppConfig.fileURL.path.hasSuffix("Library/Application Support/T3 Kanban/config.json"))
     }
+
+    // MARK: TASK-2007 settings
+
+    private func write(_ json: String) throws -> URL {
+        let file = dir.appendingPathComponent("config.json")
+        try Data(json.utf8).write(to: file)
+        return file
+    }
+
+    func testOldFileGetsDefaults() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n"}"#))
+        XCTAssertEqual(c.fullBoardIn, .window)
+        XCTAssertEqual(c.iconStyle, .both)
+        XCTAssertEqual(c.idleExitMinutes, 10)
+        XCTAssertEqual(c.idleExitMs, 600_000)
+    }
+    func testUnknownValuesFallBack() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":"tab","iconStyle":"huge","idleExitMinutes":7}"#))
+        XCTAssertEqual(c.fullBoardIn, .window)
+        XCTAssertEqual(c.iconStyle, .both)
+        XCTAssertEqual(c.idleExitMinutes, 10)
+    }
+    func testWrongTypesFallBack() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":1,"iconStyle":null,"idleExitMinutes":"5"}"#))
+        XCTAssertEqual(c, AppConfig(repoPath: "/r", nodePath: "/n", openBoardOnT3Launch: true))
+    }
+    func testReadsNewFields() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":"browser","iconStyle":"dot","idleExitMinutes":30}"#))
+        XCTAssertEqual(c.fullBoardIn, .browser)
+        XCTAssertEqual(c.iconStyle, .dot)
+        XCTAssertEqual(c.idleExitMinutes, 30)
+        XCTAssertEqual(c.idleExitMs, 1_800_000)
+    }
+    func testIdleChoices() { XCTAssertEqual(AppConfig.idleExitMinuteChoices, [5, 10, 30]) }
+    func testSaveRoundTripsAndKeepsUnknownKeys() throws {
+        let file = try write(#"{"repoPath":"/old","nodePath":"/n","future":1}"#)
+        let c = AppConfig(repoPath: "/r \"q\"", nodePath: "/n", openBoardOnT3Launch: false,
+                          fullBoardIn: .browser, iconStyle: .answerOnly, idleExitMinutes: 5)
+        try c.save(to: file)
+        XCTAssertEqual(try AppConfig.load(from: file), c)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        XCTAssertEqual(raw?["future"] as? Int, 1)
+        XCTAssertEqual(raw?["iconStyle"] as? String, "answerOnly")
+    }
+    func testSaveOverCorruptOrMissingFile() throws {
+        let c = AppConfig(repoPath: "/r", nodePath: "/n", openBoardOnT3Launch: true)
+        let corrupt = try write("{")
+        try c.save(to: corrupt)
+        XCTAssertEqual(try AppConfig.load(from: corrupt), c)
+        let missing = dir.appendingPathComponent("new.json")
+        try c.save(to: missing)
+        XCTAssertEqual(try AppConfig.load(from: missing), c)
+    }
+    func testVersionLabel() {
+        XCTAssertEqual(AppConfig.versionLabel(short: "0.2.0", build: "3"), "v0.2.0 (3)")
+        XCTAssertEqual(AppConfig.versionLabel(short: "0.2.0", build: nil), "v0.2.0")
+        XCTAssertEqual(AppConfig.versionLabel(short: nil, build: nil), "dev")
+    }
 }
