@@ -86,10 +86,11 @@ final class ServerManager {
         return ServerHealth.isRunning(statusCode: (response as? HTTPURLResponse)?.statusCode)
     }
 
-    /// Server answers: start/config errors are stale and the keep-alive back-off starts over.
+    /// Server answers: start/config errors are stale; the keep-alive back-off starts over once it has
+    /// stayed up long enough (`ServerPlan.resetsFailedStarts`).
     private func clearStartError() {
         lastError = nil
-        failedStarts = 0
+        if ServerPlan.resetsFailedStarts(healthy: true, lastStart: lastKeepAliveStart) { failedStarts = 0 }
     }
 
     func ensureRunning() async {

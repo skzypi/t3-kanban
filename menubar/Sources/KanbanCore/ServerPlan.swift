@@ -17,11 +17,21 @@ public enum ServerPlan {
     /// After this many failed starts in a row, `keepAlive` slows down to one start per `slowStartInterval`.
     public static let fastStartAttempts = 3
     public static let slowStartInterval: TimeInterval = 60
+    /// A server counts as a healthy start (back-off starts over) once it answers this long after the last
+    /// keep-alive start; one that answers once and crashes seconds later keeps counting as failed.
+    public static let healthyResetAfter: TimeInterval = 30
+
+    /// True = set the failed-start count back to 0.
+    public static func resetsFailedStarts(healthy: Bool, lastStart: Date?, now: Date = Date()) -> Bool {
+        guard healthy else { return false }
+        guard let lastStart else { return true }
+        return now.timeIntervalSince(lastStart) >= healthyResetAfter
+    }
 
     /// Periodic check while phone access is on: true = start the server now. Starts only when
     /// nothing answers and we do not own a booting process (same rule as `onHealthCheck`).
     /// Back-off: from `fastStartAttempts` failed starts in a row, at most one start per `slowStartInterval`
-    /// (`lastStart` = time of the last keep-alive start); a healthy server resets `failedStarts` to 0.
+    /// (`lastStart` = time of the last keep-alive start); see `resetsFailedStarts`.
     public static func keepAlive(phoneAccess: Bool, healthy: Bool, ownsRunningProcess: Bool,
                                  failedStarts: Int = 0, lastStart: Date? = nil, now: Date = Date()) -> Bool {
         guard phoneAccess, onHealthCheck(healthy: healthy, ownsRunningProcess: ownsRunningProcess) == .start else { return false }

@@ -56,6 +56,18 @@ final class ServerPlanTests: XCTestCase {
         XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: false, healthy: false, ownsRunningProcess: false,
                                             failedStarts: 5, lastStart: old, now: now))
     }
+    func testFailedStartsResetOnlyAfterStayingHealthy() {
+        let now = Date()
+        func reset(_ healthy: Bool, _ ago: TimeInterval?) -> Bool {
+            ServerPlan.resetsFailedStarts(healthy: healthy, lastStart: ago.map { now.addingTimeInterval(-$0) }, now: now)
+        }
+        XCTAssertFalse(reset(false, nil))
+        XCTAssertFalse(reset(false, 600))
+        XCTAssertTrue(reset(true, nil))   // healthy with no keep-alive start yet (e.g. started by hand)
+        XCTAssertFalse(reset(true, 5))    // answered once, may still crash right after
+        XCTAssertFalse(reset(true, 29))
+        XCTAssertTrue(reset(true, ServerPlan.healthyResetAfter))
+    }
     func testPhoneAccessChangeRestartsOwned() {
         XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: true, ownsRunningProcess: true), .restartOwned)
         XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: false, ownsRunningProcess: true), .restartOwned)
