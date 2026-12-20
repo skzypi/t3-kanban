@@ -16,4 +16,35 @@ public enum ServerPlan {
         if ownsRunningProcess { return .restartOwned }
         return healthy ? .reloadOnly : .start
     }
+
+    // MARK: PID file (adopt a server that an earlier app run started)
+
+    public enum PidFileDecision: Equatable, Sendable {
+        /// The process is our own leftover server: treat it as owned.
+        case adopt(Int32)
+        /// Missing, garbage, dead or foreign process: ignore it and delete the file.
+        case discard
+    }
+
+    /// First line of the PID file as a positive pid, else nil.
+    public static func parsePid(_ contents: String?) -> Int32? {
+        guard let line = contents?.split(whereSeparator: \.isNewline).first,
+              let pid = Int32(line.trimmingCharacters(in: .whitespaces)), pid > 1 else { return nil }
+        return pid
+    }
+
+    /// True for `.../node [flags] server.js` (the way the app launches the board server).
+    /// Guards against pid reuse: an unrelated process with the same pid does not match.
+    public static func isOurServerCommand(_ commandLine: String?) -> Bool {
+        guard let parts = commandLine?.split(separator: " ", omittingEmptySubsequences: true),
+              let exe = parts.first, parts.count >= 2 else { return false }
+        let name = exe.split(separator: "/").last.map(String.init) ?? ""
+        guard name == "node" || name.hasPrefix("node") else { return false }
+        return parts.dropFirst().contains { $0 == "server.js" || $0.hasSuffix("/server.js") }
+    }
+
+    public static func onPidFile(contents: String?, isAlive: Bool, commandLine: String?) -> PidFileDecision {
+        guard let pid = parsePid(contents), isAlive, isOurServerCommand(commandLine) else { return .discard }
+        return .adopt(pid)
+    }
 }

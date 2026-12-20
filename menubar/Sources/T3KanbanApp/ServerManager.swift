@@ -15,6 +15,8 @@ final class ServerManager {
     private let config: AppConfig?
     private let configError: String?
     private var process: Process?
+    /// Server started by an earlier app run (found via the PID file) and adopted as ours.
+    private var adoptedPid: Int32?
     /// Last problem worth showing in the popover (Polish), nil when fine.
     private(set) var lastError: String?
 
@@ -24,7 +26,50 @@ final class ServerManager {
         self.lastError = configError
     }
 
-    var ownsRunningProcess: Bool { process?.isRunning == true }
+    var ownsRunningProcess: Bool {
+        if process?.isRunning == true { return true }
+        if let pid = adoptedPid {
+            if Self.isAlive(pid) { return true }
+            adoptedPid = nil
+            removePidFile()
+        }
+        return false
+    }
+
+    private static var pidFileURL: URL { dataURL.appendingPathComponent("server.pid") }
+    private func removePidFile() { try? FileManager.default.removeItem(at: Self.pidFileURL) }
+
+    private nonisolated static func isAlive(_ pid: Int32) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    private nonisolated static func commandLine(of pid: Int32) -> String? {
+        let ps = Process()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-p", String(pid), "-o", "command="]
+        let pipe = Pipe()
+        ps.standardOutput = pipe
+        ps.standardError = FileHandle.nullDevice
+        guard (try? ps.run()) != nil else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        ps.waitUntilExit()
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// After the app was killed (no Quit) its server keeps running. If the PID file names a live
+    /// `node server.js`, adopt it so Quit/Restart handle it. A hand-started server has no PID file.
+    private func adoptPreviousServerIfAny() {
+        guard process == nil, adoptedPid == nil,
+              let contents = try? String(contentsOf: Self.pidFileURL, encoding: .utf8) else { return }
+        let pid = ServerPlan.parsePid(contents)
+        let alive = pid.map(Self.isAlive) ?? false
+        let cmd = alive ? pid.flatMap(Self.commandLine(of:)) : nil
+        switch ServerPlan.onPidFile(contents: contents, isAlive: alive, commandLine: cmd) {
+        case .adopt(let pid): adoptedPid = pid
+        case .discard: removePidFile()
+        }
+    }
 
     /// True when something answers on the board port (any HTTP status).
     func isHealthy() async -> Bool {
@@ -46,6 +91,7 @@ final class ServerManager {
     }
 
     func ensureRunning() async {
+        adoptPreviousServerIfAny()
         let healthy = await isHealthy()
         if healthy { clearStartError() }
         if ServerPlan.onHealthCheck(healthy: healthy, ownsRunningProcess: ownsRunningProcess) == .start {
@@ -54,6 +100,7 @@ final class ServerManager {
     }
 
     func restart() async {
+        adoptPreviousServerIfAny()
         let healthy = await isHealthy()
         switch ServerPlan.onRestart(healthy: healthy, ownsRunningProcess: ownsRunningProcess) {
         case .restartOwned:
@@ -78,11 +125,19 @@ final class ServerManager {
     }
 
     func stopIfOwned() {
-        guard ServerPlan.onQuit(ownsRunningProcess: ownsRunningProcess), let process else { return }
-        process.terminationHandler = nil
-        process.terminate()
-        process.waitUntilExit()
-        self.process = nil
+        guard ServerPlan.onQuit(ownsRunningProcess: ownsRunningProcess) else { return }
+        if let process, process.isRunning {
+            process.terminationHandler = nil
+            process.terminate()
+            process.waitUntilExit()
+            self.process = nil
+        } else if let pid = adoptedPid {
+            kill(pid, SIGTERM)
+            for _ in 0..<20 where Self.isAlive(pid) { usleep(100_000) }
+            if Self.isAlive(pid) { kill(pid, SIGKILL) }
+        }
+        adoptedPid = nil
+        removePidFile()
     }
 
     private func start() {
@@ -106,12 +161,14 @@ final class ServerManager {
             Task { @MainActor in
                 guard let self, self.process === proc else { return }
                 self.process = nil
+                self.removePidFile()
                 self.lastError = "Serwer tablicy zakończył się (kod \(code)). Log: \(Self.logURL.path)"
             }
         }
         do {
             try p.run()
             process = p
+            try? "\(p.processIdentifier)\n".write(to: Self.pidFileURL, atomically: true, encoding: .utf8)
             lastError = nil
         } catch {
             lastError = "Nie udało się uruchomić serwera: \(error.localizedDescription)"

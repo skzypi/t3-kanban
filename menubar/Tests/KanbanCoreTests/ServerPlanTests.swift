@@ -18,4 +18,32 @@ final class ServerPlanTests: XCTestCase {
         XCTAssertEqual(ServerPlan.onRestart(healthy: true, ownsRunningProcess: false), .reloadOnly)
         XCTAssertEqual(ServerPlan.onRestart(healthy: false, ownsRunningProcess: false), .start)
     }
+
+    func testParsePid() {
+        XCTAssertEqual(ServerPlan.parsePid("1234\n"), 1234)
+        XCTAssertEqual(ServerPlan.parsePid(" 42 "), 42)
+        XCTAssertNil(ServerPlan.parsePid(nil))
+        XCTAssertNil(ServerPlan.parsePid(""))
+        XCTAssertNil(ServerPlan.parsePid("abc"))
+        XCTAssertNil(ServerPlan.parsePid("-5"))
+        XCTAssertNil(ServerPlan.parsePid("1"))
+    }
+    func testOurServerCommand() {
+        XCTAssertTrue(ServerPlan.isOurServerCommand("/opt/homebrew/bin/node --no-warnings server.js"))
+        XCTAssertTrue(ServerPlan.isOurServerCommand("node server.js"))
+        XCTAssertTrue(ServerPlan.isOurServerCommand("/usr/local/bin/node /x/y/server.js"))
+        XCTAssertFalse(ServerPlan.isOurServerCommand("/usr/bin/vim server.js"))
+        XCTAssertFalse(ServerPlan.isOurServerCommand("/opt/homebrew/bin/node other.js"))
+        XCTAssertFalse(ServerPlan.isOurServerCommand("/opt/homebrew/bin/node"))
+        XCTAssertFalse(ServerPlan.isOurServerCommand(nil))
+    }
+    func testPidFileDecision() {
+        let cmd = "/opt/homebrew/bin/node --no-warnings server.js"
+        XCTAssertEqual(ServerPlan.onPidFile(contents: "99\n", isAlive: true, commandLine: cmd), .adopt(99))
+        XCTAssertEqual(ServerPlan.onPidFile(contents: "99\n", isAlive: false, commandLine: cmd), .discard)
+        XCTAssertEqual(ServerPlan.onPidFile(contents: "99\n", isAlive: true, commandLine: "/bin/zsh -l"), .discard)
+        XCTAssertEqual(ServerPlan.onPidFile(contents: "99\n", isAlive: true, commandLine: nil), .discard)
+        XCTAssertEqual(ServerPlan.onPidFile(contents: "junk", isAlive: true, commandLine: cmd), .discard)
+        XCTAssertEqual(ServerPlan.onPidFile(contents: nil, isAlive: true, commandLine: cmd), .discard)
+    }
 }
