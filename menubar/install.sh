@@ -11,6 +11,23 @@ if [[ -z "$NODE" ]]; then
   exit 1
 fi
 
+# BEGIN write_config
+# Writes config.json with JSON.stringify, so paths containing " or \ stay valid JSON.
+# Values go in through the environment, never into the JS source.
+# Args: file, repoPath, nodePath, openBoardOnT3Launch ("false" = off, anything else = on).
+write_config() {
+  local tmp="$1.tmp.$$"
+  T3K_CFG_REPO="$2" T3K_CFG_NODE="$3" T3K_CFG_OPEN="$4" "$3" -e '
+    const e = process.env;
+    process.stdout.write(JSON.stringify({
+      repoPath: e.T3K_CFG_REPO,
+      nodePath: e.T3K_CFG_NODE,
+      openBoardOnT3Launch: e.T3K_CFG_OPEN !== "false",
+    }, null, 2) + "\n");
+  ' > "$tmp" && mv "$tmp" "$1"
+}
+# END write_config
+
 cd "$HERE"
 swift build -c release
 APP="$HERE/build/T3 Kanban.app"
@@ -42,13 +59,7 @@ OPEN_BOARD=true
 if [[ -f "$CFG" ]]; then
   OPEN_BOARD="$(plutil -extract openBoardOnT3Launch raw -o - "$CFG" 2>/dev/null || echo true)"
 fi
-cat > "$CFG" <<JSON
-{
-  "repoPath": "$REPO",
-  "nodePath": "$NODE",
-  "openBoardOnT3Launch": $OPEN_BOARD
-}
-JSON
+write_config "$CFG" "$REPO" "$NODE" "$OPEN_BOARD"
 
 [[ -z "${T3K_SKIP_OPEN:-}" ]] && open "$DEST"
 echo "Installed: $DEST"
