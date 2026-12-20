@@ -9,6 +9,8 @@ final class StatusItemController: NSObject {
     /// What the icon shows next to the glyph (settings); applied at once.
     var style: IconStyle = .both { didSet { update(state) } }
     private var state: IconState = .idle
+    /// The icon's button, to show the popover from elsewhere (a notification click).
+    var button: NSStatusBarButton? { item.button }
 
     override init() {
         super.init()

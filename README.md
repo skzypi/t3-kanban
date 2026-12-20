@@ -8,7 +8,7 @@ A kanban board for your [T3 Code](https://t3.codes) sessions, with a macOS menu 
 - **Pełna tablica** (full board) opens in an app window, or in your browser if you prefer; it is also at <http://localhost:3780>. Drag cards between columns to fix the automatic sorting.
 - The full board opens by itself every time T3 Code starts (you can turn this off in the settings).
 - **⚙** in the popover footer: settings (see [Settings](#settings-and-files)).
-- Read-only: T3's database is never modified. Everything stays on your Mac.
+- Read-only: T3's database is never modified. Everything stays on your Mac, except one anonymous update check (below).
 
 ## Install
 
@@ -18,7 +18,9 @@ Requirements: macOS 14+, [Node.js 22 LTS or newer](https://nodejs.org), Xcode Co
 curl -fsSL https://raw.githubusercontent.com/skzypi/t3-kanban/main/install.sh | zsh
 ```
 
-Run the same command again to update. Updating replaces the downloaded code; if you edited it, your edits are first saved as a `.patch` file in the data folder (the installer prints where). The app starts at login (turn it off in ⚙ or in System Settings → General → Login Items).
+**Updates.** Once a day the app asks GitHub for its version file (`menubar/Resources/Info.plist` on `main`); nothing about you is sent, and you can turn it off in ⚙ (**Sprawdzaj aktualizacje**). When a newer version exists, the popover footer shows **NOWA WERSJA** and you get one notification; **Aktualizuj** in ⚙ updates in the background (log: `~/Library/Logs/T3 Kanban/update.log`). Your data and settings stay; your own code edits are saved as a `.patch` file. A checkout you built yourself only gets a reminder to rebuild.
+
+You can also run the same command again to update. Updating replaces the downloaded code; if you edited it, your edits are first saved as a `.patch` file in the data folder (the installer prints where). The app starts at login (turn it off in ⚙ or in System Settings → General → Login Items).
 
 If you use a menu bar manager (Bartender, Ice, Icey…), it may hide the new icon: drag it into the visible area.
 
@@ -45,9 +47,10 @@ Turn on **Tablica z telefonu (przez T3)** in ⚙. The board server then never go
 
 | What | Where |
 |---|---|
-| Settings | ⚙ in the popover footer: start at login, open the board when T3 Code starts, full board in an app window or the browser, what the icon shows (both counters / only "to answer" / a dot), server sleep after 5 / 10 / 30 min, board from the phone (server never sleeps), restart server, show log, quit. Stored in `~/Library/Application Support/T3 Kanban/config.json` (`openBoardOnT3Launch`, `fullBoardIn`, `iconStyle`, `idleExitMinutes`, `phoneAccess`); updating keeps them. |
+| Settings | ⚙ in the popover footer: start at login, open the board when T3 Code starts, full board in an app window or the browser, what the icon shows (both counters / only "to answer" / a dot), server sleep after 5 / 10 / 30 min, board from the phone (server never sleeps), updates (check daily, check now, update), restart server, show log, quit. Stored in `~/Library/Application Support/T3 Kanban/config.json` (`openBoardOnT3Launch`, `fullBoardIn`, `iconStyle`, `idleExitMinutes`, `phoneAccess`, `checkForUpdates`); updating keeps them. |
 | Your data (manual card moves) | `~/Library/Application Support/T3 Kanban/data/` |
 | Server log | `~/Library/Logs/T3 Kanban/server.log` |
+| Update log | `~/Library/Logs/T3 Kanban/update.log` |
 
 ## Uninstall
 
@@ -80,8 +83,8 @@ Tablica kanban sesji [T3 Code](https://t3.codes) z aplikacją w pasku menu macOS
 - Klik w ikonę: kompaktowa tablica z wyborem projektu. Klik w kartę otwiera sesję w przeglądarce.
 - **Pełna tablica** otwiera się w oknie aplikacji albo, jeśli wolisz, w przeglądarce; jest też pod <http://localhost:3780>. Przeciągaj karty, żeby poprawić automatyczne sortowanie.
 - Pełna tablica otwiera się sama przy każdym starcie T3 Code (można wyłączyć w ustawieniach).
-- **⚙** w stopce okienka: ustawienia (start przy logowaniu, gdzie otwierać tablicę, co pokazuje ikona, po ilu minutach usypiać serwer, tablica z telefonu (serwer nie zasypia), restart serwera, log, zakończenie).
-- Tylko odczyt: baza T3 nie jest zmieniana. Wszystko zostaje na Twoim Macu.
+- **⚙** w stopce okienka: ustawienia (start przy logowaniu, gdzie otwierać tablicę, co pokazuje ikona, po ilu minutach usypiać serwer, tablica z telefonu (serwer nie zasypia), aktualizacje, restart serwera, log, zakończenie).
+- Tylko odczyt: baza T3 nie jest zmieniana. Wszystko zostaje na Twoim Macu, poza jednym anonimowym sprawdzeniem wersji (niżej).
 
 ### Na telefonie
 
@@ -97,7 +100,9 @@ Wymagania: macOS 14+, [Node.js 22 LTS lub nowszy](https://nodejs.org), narzędzi
 curl -fsSL https://raw.githubusercontent.com/skzypi/t3-kanban/main/install.sh | zsh
 ```
 
-Ta sama komenda aktualizuje aplikację. Aktualizacja podmienia pobrany kod; jeśli coś w nim zmieniłeś, Twoje zmiany zostaną najpierw zapisane jako plik `.patch` w folderze danych (instalator wypisze gdzie). Aplikacja startuje przy logowaniu (wyłączysz w ⚙ albo w Ustawieniach systemowych → Ogólne → Elementy logowania). Jeśli menedżer paska menu (Bartender, Ice, Icey…) schowa ikonę, przeciągnij ją do widocznej części.
+**Aktualizacje.** Raz dziennie aplikacja pyta GitHuba o plik wersji (`menubar/Resources/Info.plist` z `main`); nic o Tobie nie jest wysyłane, a w ⚙ możesz to wyłączyć (**Sprawdzaj aktualizacje**). Gdy jest nowsza wersja, w stopce okienka pojawia się **NOWA WERSJA** i dostajesz jedno powiadomienie; **Aktualizuj** w ⚙ aktualizuje w tle (log: `~/Library/Logs/T3 Kanban/update.log`). Twoje dane i ustawienia zostają; własne zmiany w kodzie zapiszą się jako plik `.patch`. Wersja zbudowana samodzielnie z repo dostaje tylko przypomnienie, żeby ją przebudować.
+
+Ta sama komenda też aktualizuje aplikację. Aktualizacja podmienia pobrany kod; jeśli coś w nim zmieniłeś, Twoje zmiany zostaną najpierw zapisane jako plik `.patch` w folderze danych (instalator wypisze gdzie). Aplikacja startuje przy logowaniu (wyłączysz w ⚙ albo w Ustawieniach systemowych → Ogólne → Elementy logowania). Jeśli menedżer paska menu (Bartender, Ice, Icey…) schowa ikonę, przeciągnij ją do widocznej części.
 
 ### Znane ograniczenia
 

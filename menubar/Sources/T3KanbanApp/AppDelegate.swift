@@ -12,6 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var boardWindow: BoardWindowController!
     private var config: AppConfig?
     private var configURL = AppConfig.fileURL
+    private var checker: UpdateChecker!
+    private var notifier: UpdateNotifier!
+    private var runner: UpdateRunner!
+    /// The last release a check offered; kept so "Aktualizuj" can be retried after a failure.
+    private var lastRelease: ReleaseInfo?
+    private var localBuild: Int?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainMenu.install()
@@ -38,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                  build: info?["CFBundleVersion"] as? String)
             return (self?.config, version, { [weak self] next in self?.apply(next) })
         }
+
+        setUpUpdates()
 
         watcher = T3LaunchWatcher(server: server, openBoard: config?.openBoardOnT3Launch ?? true,
                                   showBoard: { [weak self] in await self?.openFullBoard() ?? false })
@@ -69,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if phoneChanged { Task { await server.applyPhoneAccessChange() } }
         watcher.openBoard = next.openBoardOnT3Launch
         status.style = next.iconStyle
+        checker.enabled = next.checkForUpdates   // turning it on schedules the first check again
         do {
             try next.save(to: configURL)
             return nil
@@ -76,6 +85,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("T3 Kanban: saving \(configURL.path) failed: \(error)")
             return "Nie udało się zapisać ustawień: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: updates
+
+    /// Checker, notifier and runner; shows the verdict of an update the previous app started.
+    private func setUpUpdates() {
+        let info = Bundle.main.infoDictionary
+        localBuild = Int(info?["CFBundleVersion"] as? String ?? "")
+        let short = info?["CFBundleShortVersionString"] as? String ?? ""
+        checker = UpdateChecker(localBuild: localBuild)
+        notifier = UpdateNotifier()
+        runner = UpdateRunner()
+
+        checker.onStatus = { [weak self] status in self?.updateStatusChanged(status) }
+        notifier.onClick = { [weak self] in
+            guard let self, let button = self.status.button else { return }
+            self.popover.showSettings(relativeTo: button)
+        }
+        runner.onFinish = { [weak self] status in self?.checker.set(status) }
+        popover.updateInfo = { [weak self] in
+            guard let self else { return .init(status: .unknown, kind: .developer, release: nil, checking: false) }
+            return .init(status: self.checker.status, kind: self.installKind, release: self.lastRelease,
+                         checking: self.config?.checkForUpdates ?? true)
+        }
+        popover.onStartUpdate = { [weak self] in self?.startUpdate() }
+        popover.onCheckNow = { [weak self] in self?.checker.checkNow() }
+        popover.onShowUpdateLog = { [weak self] in self?.runner.showLog() }
+
+        // Switch first: turning the checker off resets its status, which would hide the verdict.
+        checker.enabled = config?.checkForUpdates ?? true
+        let defaults = UserDefaults.standard
+        let target = defaults.object(forKey: UpdateRunner.targetBuildKey) as? Int
+        if let verdict = UpdatePolicy.launchVerdict(ownBuild: localBuild, targetBuild: target, ownShort: short) {
+            checker.set(verdict)
+            defaults.removeObject(forKey: UpdateRunner.targetBuildKey)
+        }
+        checker.start()
+    }
+
+    /// No config means no known install: treat it as a developer install (no "Aktualizuj").
+    private var installKind: InstallKind {
+        guard let config else { return .developer }
+        return UpdatePolicy.installKind(repoPath: config.repoPath,
+                                        home: FileManager.default.homeDirectoryForCurrentUser.path)
+    }
+
+    private func updateStatusChanged(_ status: UpdateStatus) {
+        switch status {
+        case .available(let release):
+            lastRelease = release
+            notifier.notifyIfNeeded(release, kind: installKind, isDevBuild: localBuild == nil)
+        case .upToDate, .updated:
+            lastRelease = nil
+        default:
+            break
+        }
+        popover.updateStatusChanged(mark: UpdatePolicy.footerMark(status))
+    }
+
+    private func startUpdate() {
+        guard let config, let release = lastRelease, installKind == .standard, !runner.running else { return }
+        checker.markUpdating()
+        runner.run(target: release, nodePath: config.nodePath)
     }
 
     /// "Pełna tablica" and T3 Code launches: app window (default) or the default browser.

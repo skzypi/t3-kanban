@@ -12,12 +12,34 @@ final class SettingsView: NSView {
         var restart: () -> Void
         var showLog: () -> Void
         var quit: () -> Void
+        /// Current update state, read on build and on every `refreshUpdate()`.
+        var updateInfo: () -> UpdateInfo
+        var startUpdate: () -> Void
+        var checkNow: () -> Void
+        /// The updater's log (not the server log).
+        var showUpdateLog: () -> Void
+    }
+
+    /// What the "Aktualizacje" block shows.
+    struct UpdateInfo {
+        var status: UpdateStatus
+        var kind: InstallKind
+        /// The last release a check offered (kept after a failed update, for a retry).
+        var release: ReleaseInfo?
+        /// `checkForUpdates` is on.
+        var checking: Bool
     }
 
     private var config: AppConfig?
     private let actions: Actions
     private let errorLabel = NSTextField(labelWithString: "")
     private var restartButton: FlatButton!
+    private let updateState = NSTextField(wrappingLabelWithString: "")
+    private let updateNote = NSTextField(wrappingLabelWithString: "")
+    private var updateButtons: NSStackView!
+    private var updateButton: FlatButton!
+    private var checkButton: FlatButton!
+    private var updateLogButton: FlatButton!
 
     init(config: AppConfig?, version: String, actions: Actions) {
         self.config = config
@@ -76,7 +98,15 @@ final class SettingsView: NSView {
             self?.update { $0.phoneAccess = on }
         }
 
-        let rows = NSStackView(views: [login, t3, target, icon, idle, phone, errorLabel])
+        let updates = makeUpdates()
+        let checkRow = ChoiceRow(title: "Sprawdzaj aktualizacje", options: [("Tak", true), ("Nie", false)],
+                                 selected: config?.checkForUpdates ?? true, enabled: hasConfig)
+        checkRow.onSelect = { [weak self] on in
+            self?.update { $0.checkForUpdates = on }
+            self?.refreshUpdate()
+        }
+
+        let rows = NSStackView(views: [login, t3, target, icon, idle, phone, updates, checkRow, errorLabel])
         rows.orientation = .vertical
         rows.alignment = .leading
         rows.spacing = 20
@@ -105,6 +135,7 @@ final class SettingsView: NSView {
             rows.leadingAnchor.constraint(equalTo: leadingAnchor),
             rows.trailingAnchor.constraint(equalTo: trailingAnchor),
             errorLabel.widthAnchor.constraint(equalTo: rows.widthAnchor, constant: -48),
+            updates.widthAnchor.constraint(equalTo: rows.widthAnchor, constant: -48),
             bottomHairline.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
             bottomHairline.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -24),
             bottomHairline.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -10),
@@ -114,6 +145,67 @@ final class SettingsView: NSView {
             versionLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -24),
             versionLabel.lastBaselineAnchor.constraint(equalTo: quit.lastBaselineAnchor),
         ])
+    }
+
+    /// "Aktualizacje": state line, the note or dev line, and the buttons. Contents follow `refreshUpdate()`.
+    private func makeUpdates() -> NSView {
+        let title = NSTextField(labelWithAttributedString: Theme.caps("Aktualizacje", size: 10, color: Theme.muted, kern: 1.5))
+        updateState.font = Theme.font(13, .regular)
+        updateState.textColor = Theme.text
+        updateState.preferredMaxLayoutWidth = 372
+        updateNote.font = Theme.font(11, .regular)
+        updateNote.textColor = Theme.muted.withAlphaComponent(0.7)
+        updateNote.preferredMaxLayoutWidth = 372
+
+        updateButton = FlatButton("Aktualizuj", outlined: true, target: self, action: #selector(startUpdate))
+        checkButton = FlatButton("Sprawdź teraz", target: self, action: #selector(checkNow))
+        updateLogButton = FlatButton("Pokaż log", target: self, action: #selector(showUpdateLog))
+        updateButtons = NSStackView(views: [updateButton, checkButton, updateLogButton])
+        updateButtons.orientation = .horizontal
+        updateButtons.alignment = .centerY
+        updateButtons.spacing = 8
+
+        let block = NSStackView(views: [title, updateState, updateNote, updateButtons])
+        block.orientation = .vertical
+        block.alignment = .leading
+        block.spacing = 6
+        refreshUpdate()
+        return block
+    }
+
+    /// Shows the current update state; called on build, on every status change and after the switch.
+    func refreshUpdate() {
+        let info = actions.updateInfo()
+        let line = UpdatePolicy.stateLine(info.status)
+        updateState.stringValue = line
+        updateState.isHidden = line.isEmpty
+
+        var offerUpdate = false
+        var available = false
+        switch info.status {
+        case .available: available = true; offerUpdate = true
+        case .updating, .updateFailed, .tooLong: offerUpdate = info.release != nil
+        default: break
+        }
+        offerUpdate = offerUpdate && info.kind == .standard
+        let failed = info.status == .updateFailed || info.status == .tooLong
+
+        if offerUpdate {
+            updateNote.stringValue = "Twoje dane i ustawienia zostają; własne zmiany w kodzie zapiszą się jako .patch."
+        } else if available && info.kind == .developer {
+            updateNote.stringValue = "Wersja deweloperska: przebuduj z repo (cd menubar && ./install.sh)"
+        } else {
+            updateNote.stringValue = ""
+        }
+        updateNote.isHidden = updateNote.stringValue.isEmpty
+
+        updateButton.isHidden = !offerUpdate
+        updateButton.isEnabled = info.status != .updating
+        checkButton.isHidden = !info.checking
+        updateLogButton.isHidden = !failed
+        // Flat buttons carry 6 px of side padding; pull the row left so their text lines up with the rows.
+        updateButtons.edgeInsets = NSEdgeInsets(top: 0, left: offerUpdate ? 0 : -6, bottom: 0, right: 0)
+        updateButtons.isHidden = updateButton.isHidden && checkButton.isHidden && updateLogButton.isHidden
     }
 
     /// "← USTAWIENIA" with a hairline below, like the board header.
@@ -162,6 +254,9 @@ final class SettingsView: NSView {
     @objc private func restart() { actions.restart() }
     @objc private func showLog() { actions.showLog() }
     @objc private func quit() { actions.quit() }
+    @objc private func startUpdate() { actions.startUpdate() }
+    @objc private func checkNow() { actions.checkNow() }
+    @objc private func showUpdateLog() { actions.showUpdateLog() }
 }
 
 /// One setting: small caps title, then the options in a row. The chosen one is bright with a red
