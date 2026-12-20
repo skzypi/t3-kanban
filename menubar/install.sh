@@ -39,7 +39,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/T3KanbanApp" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
-cp Resources/Jost.ttf Resources/Jost-OFL.txt "$APP/Contents/Resources/"
+cp Resources/Jost.ttf Resources/Jost-OFL.txt Resources/AppIcon.icns "$APP/Contents/Resources/"
 codesign --force --sign - "$APP"
 
 if [[ -z "${T3K_SKIP_OPEN:-}" ]]; then

@@ -34,6 +34,7 @@ Both suites must pass before a change is merged. UI changes: also check the boar
 | Popover layout | `public/compact-model.js`, `menubar/Sources/T3KanbanApp/PopoverController.swift` |
 | When the server starts/stops | `menubar/Sources/KanbanCore/ServerPlan.swift` (+ tests) |
 | Installer / updater | `install.sh`, `uninstall.sh`, `menubar/install.sh` |
+| App icon (Dock, Finder) | `menubar/scripts/make-icon.py` writes `menubar/Resources/AppIcon.icns` (needs Pillow; commit the `.icns`) |
 
 ## Rules
 

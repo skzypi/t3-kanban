@@ -8,6 +8,8 @@
 	<string>T3 Kanban</string>
 	<key>CFBundleDisplayName</key>
 	<string>T3 Kanban</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
 	<string>T3KanbanApp</string>
 	<key>CFBundlePackageType</key>
