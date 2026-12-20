@@ -11,7 +11,7 @@
 npm start                                   # board server on http://localhost:3780
 T3_USERDATA=<dir> npm start                 # read another T3 userdata folder
 T3K_DATA_DIR=<dir> npm start                # keep manual card moves somewhere else
-cd menubar && T3K_CONFIG=<config.json> T3K_DEBUG_WINDOW=1 swift run   # popover content in a normal window
+cd menubar && T3K_CONFIG=<config.json> T3K_DEBUG_WINDOW=1 swift run   # popover content in a normal window (=board: full board window)
 cd menubar && ./install.sh                  # build and install the app from this checkout
 ```
 

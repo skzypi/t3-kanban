@@ -18,9 +18,11 @@ Both read T3's database themselves, read only, with the same query and the same 
 ```
 
 The app starts the Node server only when a board is opened (popover, "Pełna tablica", T3 Code launch)
-and passes `T3K_IDLE_EXIT_MS=600000`, so that server exits after 10 minutes without requests. A server
+and passes `T3K_IDLE_EXIT_MS` (10 minutes by default, 5 / 10 / 30 in settings), so that server exits when
+nobody uses it. A server
 started with `npm start` / `start.command` never exits by itself. A browser tab left hidden longer than
-that shows "Tablica śpi" and recovers by itself once the server runs again (click the menu bar icon).
+that shows "Tablica śpi" and recovers by itself once the server runs again (click the menu bar icon; the
+board window starts the server again when it becomes the key window).
 
 ## Parts
 
@@ -42,9 +44,12 @@ that shows "Tablica śpi" and recovers by itself once the server runs again (cli
 |---|---|
 | `ServerManager` | Starts `node server.js` on demand if nothing answers on port 3780, with the idle exit set. Stops it on quit only if it started it itself (a server started by hand is left alone); adopts its own leftover server via `data/server.pid`. |
 | `BoardPoller` | Every 5 s `LocalBoard.read` on T3's database (off the main thread) → `IconState` (red = to answer, yellow = to react, `!` = T3 data cannot be read). No server involved. |
-| `PopoverController` | 420×640 popover: compact board in a `WKWebView`, native footer, offline panel. Opening it starts the server if needed; the page is unloaded when the popover closes, so it does not poll in the background. |
-| `T3LaunchWatcher` | When T3 Code (Beta or Nightly) launches: make sure the server runs, then open the board in the browser (`openBoardOnT3Launch`). |
-| `KanbanCore/*` | `T3Database` (read-only SQLite, `import SQLite3`), `ColumnRules` (Swift port of `columns.js`), `LocalBoard` (icon counts incl. manual moves), `AppConfig` (config.json), `BoardCounts`, `IconState`, `LinkPolicy` (which links open in the browser), `ServerHealth`, `ServerPlan` (start/stop decisions, idle exit), `T3Launch`. |
+| `PopoverController` | 420×640 popover: compact board in a `WKWebView`, native footer (`PEŁNA TABLICA · POWERED BY LORD · ⚙`), offline panel. Opening it starts the server if needed; the page is unloaded when the popover closes, so it does not poll in the background. The gear swaps the board for `SettingsView`. |
+| `SettingsView` | Native settings panel inside the popover (no WebKit). Shows `AppConfig` choices and reports changes; `AppDelegate` saves them (`AppConfig.save`) and applies them at once (icon style, board target, T3 launch; idle minutes from the next server start). Login item state is read from the system (`LoginItem`, `SMAppService`). |
+| `BoardWindowController` | "Pełna tablica" in an `NSWindow` with a `WKWebView` (1200×800, frame autosaved as `T3KanbanBoard`). Created on open, released on close. |
+| `ExternalLinks` | Web view delegate shared by the popover and the board window: board URLs stay, the rest opens in the default browser (`LinkPolicy`). |
+| `T3LaunchWatcher` | When T3 Code (Beta or Nightly) launches: make sure the server runs, then open the full board where the settings say (`openBoardOnT3Launch`, `fullBoardIn`). |
+| `KanbanCore/*` | `T3Database` (read-only SQLite, `import SQLite3`), `ColumnRules` (Swift port of `columns.js`), `LocalBoard` (icon counts incl. manual moves), `AppConfig` (config.json and settings: defaults, old files, saving without losing unknown keys), `BoardCounts`, `IconState` + `IconBadge` (what the icon shows per `IconStyle`), `LinkPolicy` (which links open in the browser), `ServerHealth`, `ServerPlan` (start/stop decisions, idle exit), `T3Launch`. |
 
 ### One source of truth for Node and Swift
 
@@ -73,7 +78,7 @@ Subagent threads, archived and deleted threads are hidden. Snoozed threads are h
 |---|---|
 | Code (installed) | `~/Library/Application Support/T3 Kanban/app` (a shallow git clone of `main`) |
 | User data | `~/Library/Application Support/T3 Kanban/data` (`overrides.json`, saved `.patch` files) |
-| App config | `~/Library/Application Support/T3 Kanban/config.json` (`repoPath`, `nodePath`, `openBoardOnT3Launch`) |
+| App config | `~/Library/Application Support/T3 Kanban/config.json` (`repoPath`, `nodePath` from the installer; `openBoardOnT3Launch`, `fullBoardIn` `window`/`browser`, `iconStyle` `both`/`answerOnly`/`dot`, `idleExitMinutes` 5/10/30 from the settings panel; all optional). `menubar/install.sh` only updates the paths and keeps the rest. |
 | App | `~/Applications/T3 Kanban.app` (ad-hoc signed, login item) |
 | Server log | `~/Library/Logs/T3 Kanban/server.log` |
 
