@@ -4,7 +4,7 @@ import KanbanCore
 
 /// The 420×640 popover: compact board in a web view, native footer, offline panel.
 @MainActor
-final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDelegate {
+final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDelegate, NSPopoverDelegate {
     static let size = NSSize(width: 420, height: 640)
 
     private let server: ServerManager
@@ -23,6 +23,7 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
         popover.contentSize = Self.size
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = self
+        popover.delegate = self
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -137,6 +138,13 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
         webView.isHidden = offline
         offlineLabel.stringValue = (server.lastError ?? "Serwer tablicy nie odpowiada.")
             + "\n\nLog: \(ServerManager.logURL.path)"
+    }
+
+    /// Closed popover: unload the board so its page stops polling the server
+    /// every 5 s; `toggle` loads it again on the next open.
+    func popoverDidClose(_ notification: Notification) {
+        webView.stopLoading()
+        webView.load(URLRequest(url: URL(string: "about:blank")!))
     }
 
     private func reloadBoard() {

@@ -39,6 +39,15 @@ mkdir -p "$BASE"
 if [[ -d "$SRC/.git" ]]; then
   say "Updating…"
   git -C "$SRC" fetch --depth 1 origin "$BRANCH"
+  # The update replaces the code. Your own edits to it (e.g. a fix in src/t3data.js)
+  # are saved first as a patch next to your data, so nothing disappears silently.
+  if ! git -C "$SRC" diff --quiet HEAD; then
+    mkdir -p "$BASE/data"
+    patch_file="$BASE/data/local-changes-$(date +%Y%m%d-%H%M%S).patch"
+    git -C "$SRC" diff --binary HEAD > "$patch_file"
+    say "Your local code changes were saved to: $patch_file"
+    say "Re-apply after the update (if still needed): git -C \"$SRC\" apply \"$patch_file\""
+  fi
   git -C "$SRC" reset --hard FETCH_HEAD
 else
   say "Downloading…"

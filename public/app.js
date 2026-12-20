@@ -174,7 +174,7 @@ function render() {
 function showBanner(msg) { const b = $('#banner'); b.textContent = msg; b.hidden = !msg; }
 
 async function refresh() {
-  if (state.dragging) return;
+  if (state.dragging || document.hidden) return;
   try {
     const res = await fetch('/api/board', { cache: 'no-store' });
     const data = await res.json();
@@ -198,3 +198,5 @@ window.onhashchange = () => { readHash(); render(); };
 readHash();
 refresh();
 setInterval(refresh, POLL_MS);
+// Hidden tab: polling pauses (see refresh); catch up as soon as it is visible again.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
