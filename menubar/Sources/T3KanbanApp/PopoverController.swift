@@ -121,6 +121,9 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
             signature.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
             markHost.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
             markHost.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
+            // Never over its neighbours: the mark truncates instead.
+            markHost.leadingAnchor.constraint(greaterThanOrEqualTo: full.trailingAnchor, constant: 8),
+            markHost.trailingAnchor.constraint(lessThanOrEqualTo: gearButton.leadingAnchor, constant: -8),
         ])
         refreshMark()
         return bar
@@ -133,6 +136,8 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
         guard let text = updateMark else { return }
         let mark = FlatButton(text, hoverColor: Theme.text, restColor: Theme.red, target: self, action: #selector(openUpdateSettings))
         mark.toolTip = "Aktualizacje w ustawieniach"
+        mark.lineBreakMode = .byTruncatingTail
+        mark.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         mark.translatesAutoresizingMaskIntoConstraints = false
         markHost.addSubview(mark)
         NSLayoutConstraint.activate([

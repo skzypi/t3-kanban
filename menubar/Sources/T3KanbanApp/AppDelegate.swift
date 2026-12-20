@@ -103,7 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let button = self.status.button else { return }
             self.popover.showSettings(relativeTo: button)
         }
-        runner.onFinish = { [weak self] status in self?.checker.set(status) }
+        runner.onFinish = { [weak self] status in
+            // A failed run must not be reported again at the next launch of this same build;
+            // after "trwa za długo" the installer may still finish, so the target stays.
+            if status == .updateFailed { UserDefaults.standard.removeObject(forKey: UpdateRunner.targetBuildKey) }
+            self?.checker.set(status)
+        }
         popover.updateInfo = { [weak self] in
             guard let self else { return .init(status: .unknown, kind: .developer, release: nil, checking: false) }
             return .init(status: self.checker.status, kind: self.installKind, release: self.lastRelease,
