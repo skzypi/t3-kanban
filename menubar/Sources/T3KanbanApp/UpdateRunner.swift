@@ -11,11 +11,14 @@ final class UpdateRunner {
     private(set) var running = false
     private var runID = 0
     private var finished = false
+    private var tooLongReported = false
+    private var process: Process?
     private let logURL = UpdateCommand.logURL(home: FileManager.default.homeDirectoryForCurrentUser)
 
     func run(target: ReleaseInfo, nodePath: String) {
         guard !running else { return }
-        guard let log = openLog() else { onFinish(.updateFailed); return }
+        let log: FileHandle
+        do { log = try openLog() } catch { onFinish(.updateFailed); return }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("t3kanban-install-\(UUID().uuidString).sh").path
         let command = UpdateCommand.make(nodePath: nodePath, baseEnv: ProcessInfo.processInfo.environment, tmpFile: tmp)
 
@@ -30,6 +33,7 @@ final class UpdateRunner {
         runID += 1
         let id = runID
         finished = false
+        tooLongReported = false
         p.terminationHandler = { [weak self] proc in
             let code = proc.terminationStatus
             Task { @MainActor in self?.terminated(id: id, code: code) }
@@ -37,10 +41,12 @@ final class UpdateRunner {
         do {
             try p.run()
         } catch {
+            try? log.write(contentsOf: Data((error.localizedDescription + "\n").utf8))
             try? log.close()
             onFinish(.updateFailed)
             return
         }
+        process = p
         try? log.close()
         UserDefaults.standard.set(target.build, forKey: Self.targetBuildKey)
         running = true
@@ -56,8 +62,16 @@ final class UpdateRunner {
     }
 
     private func terminated(id: Int, code: Int32) {
+        guard id == runID else { return }
         if code != 0 {
-            finish(id: id, .updateFailed)
+            if tooLongReported {
+                // Late failure of a run already reported as too long: report it once.
+                tooLongReported = false
+                process = nil
+                onFinish(.updateFailed)
+            } else {
+                finish(id: id, .updateFailed)
+            }
             return
         }
         // Exit 0 normally means install.sh quit this app. If we are still here, it did not work.
@@ -71,24 +85,21 @@ final class UpdateRunner {
         guard id == runID, !finished else { return }
         finished = true
         running = false
+        if case .tooLong = status { tooLongReported = true } else { process = nil }
         onFinish(status)
     }
 
-    private func openLog() -> FileHandle? {
+    private func openLog() throws -> FileHandle {
         let fm = FileManager.default
-        do {
-            try fm.createDirectory(at: logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if let size = (try? fm.attributesOfItem(atPath: logURL.path))?[.size] as? Int,
-               UpdateCommand.shouldTruncateLog(size: size) {
-                try Data().write(to: logURL)
-            }
-            if !fm.fileExists(atPath: logURL.path) { fm.createFile(atPath: logURL.path, contents: nil) }
-            let handle = try FileHandle(forWritingTo: logURL)
-            try handle.seekToEnd()
-            try handle.write(contentsOf: Data(UpdateCommand.logHeader(date: Date()).utf8))
-            return handle
-        } catch {
-            return nil
+        try fm.createDirectory(at: logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let size = (try? fm.attributesOfItem(atPath: logURL.path))?[.size] as? Int,
+           UpdateCommand.shouldTruncateLog(size: size) {
+            try Data().write(to: logURL)
         }
+        if !fm.fileExists(atPath: logURL.path) { fm.createFile(atPath: logURL.path, contents: nil) }
+        let handle = try FileHandle(forWritingTo: logURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(UpdateCommand.logHeader(date: Date()).utf8))
+        return handle
     }
 }

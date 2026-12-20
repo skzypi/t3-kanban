@@ -14,7 +14,7 @@ final class UpdateChecker {
             } else {
                 timer?.invalidate()
                 timer = nil
-                setStatus(.unknown)
+                if status != .updating { setStatus(.unknown) }
             }
         }
     }
@@ -31,15 +31,19 @@ final class UpdateChecker {
     func start() {
         guard enabled else { return }
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: UpdatePolicy.firstDelay, repeats: false) { [weak self] _ in
+        let first = Timer(timeInterval: UpdatePolicy.firstDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.checkNow()
-                self.timer = Timer.scheduledTimer(withTimeInterval: UpdatePolicy.interval, repeats: true) { [weak self] _ in
+                let daily = Timer(timeInterval: UpdatePolicy.interval, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.checkNow() }
                 }
+                RunLoop.main.add(daily, forMode: .common)
+                self.timer = daily
             }
         }
+        RunLoop.main.add(first, forMode: .common)
+        timer = first
     }
 
     /// The app sets this when it launches the updater; a check result must not overwrite it.
