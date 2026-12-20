@@ -88,7 +88,7 @@ Subagent threads, archived and deleted threads are hidden. Snoozed threads are h
 
 ## Decisions
 
-- **Read only, local only, except one anonymous check.** T3's database is never written. The server binds to `127.0.0.1`. The only outgoing request is the app's update check: `GET https://raw.githubusercontent.com/skzypi/t3-kanban/main/menubar/Resources/Info.plist` (ephemeral session, no cookies, no query string, only header `User-Agent: T3Kanban`), once a day and on "Sprawdź teraz", off with `checkForUpdates: false`. Nothing about the user or their sessions is sent. Updating itself downloads `install.sh` from the same place only when the user clicks "Aktualizuj".
+- **Read only, local only, except one anonymous check.** T3's database is never written. The server binds to `127.0.0.1`. The only outgoing request is the app's update check: `GET https://raw.githubusercontent.com/skzypi/t3-kanban/main/menubar/Resources/Info.plist` (ephemeral session, no cookies, no query string, the only header the app sets is `User-Agent: T3Kanban`), once a day and on "Sprawdź teraz", off with `checkForUpdates: false`. Nothing about the user or their sessions is sent. Updating itself downloads `install.sh` from the same place only when the user clicks "Aktualizuj".
 - **No dependencies.** Node 22.13+ ships `node:sqlite`, so there is no `npm install` and nothing to audit.
 - **One file knows T3.** T3's database is internal and changes between versions; keeping the query in `src/threads.sql` makes a breaking T3 update a one-file fix for both Node and the app.
 - **Server on demand.** The icon reads SQLite directly; Node (~50 MB) runs only while a board is in use.

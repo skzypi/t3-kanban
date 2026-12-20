@@ -2,7 +2,7 @@ import XCTest
 @testable import KanbanCore
 
 final class UpdatePolicyTests: XCTestCase {
-    private let home = "/Users/x"
+    private let home = "/home/x"
 
     func testStatusNewer() {
         XCTAssertEqual(UpdatePolicy.status(local: 3, remote: .success(ReleaseInfo(short: "0.4.0", build: 4))),
@@ -33,12 +33,12 @@ final class UpdatePolicyTests: XCTestCase {
         XCTAssertFalse(UpdatePolicy.shouldNotify(remoteBuild: 4, lastNotified: nil, isDevBuild: true))
     }
     func testInstallKindStandardizesPath() {
-        let std = "/Users/x/Library/Application Support/T3 Kanban/app"
+        let std = "/home/x/Library/Application Support/T3 Kanban/app"
         XCTAssertEqual(UpdatePolicy.installKind(repoPath: std, home: home), .standard)
         XCTAssertEqual(UpdatePolicy.installKind(repoPath: std + "/", home: home), .standard)
         XCTAssertEqual(UpdatePolicy.installKind(repoPath: std + "/x/..", home: home), .standard)
-        XCTAssertEqual(UpdatePolicy.installKind(repoPath: "/Volumes/CLOUD/Shared/Developer/t3-kanban", home: home), .developer)
-        XCTAssertEqual(UpdatePolicy.installKind(repoPath: "/Users/y/Library/Application Support/T3 Kanban/app", home: home), .developer)
+        XCTAssertEqual(UpdatePolicy.installKind(repoPath: "/src/t3-kanban", home: home), .developer)
+        XCTAssertEqual(UpdatePolicy.installKind(repoPath: "/home/y/Library/Application Support/T3 Kanban/app", home: home), .developer)
     }
     func testLaunchVerdict() {
         XCTAssertNil(UpdatePolicy.launchVerdict(ownBuild: 4, targetBuild: nil, ownShort: "0.4.0"))

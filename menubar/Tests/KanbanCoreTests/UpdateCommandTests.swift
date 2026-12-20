@@ -39,8 +39,8 @@ final class UpdateCommandTests: XCTestCase {
     }
 
     func testLogURL() {
-        let url = UpdateCommand.logURL(home: URL(fileURLWithPath: "/Users/a"))
-        XCTAssertEqual(url.path, "/Users/a/Library/Logs/T3 Kanban/update.log")
+        let url = UpdateCommand.logURL(home: URL(fileURLWithPath: "/home/a"))
+        XCTAssertEqual(url.path, "/home/a/Library/Logs/T3 Kanban/update.log")
     }
 
     func testTruncateOnlyAboveLimit() {

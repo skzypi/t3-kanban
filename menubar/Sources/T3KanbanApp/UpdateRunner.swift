@@ -57,8 +57,13 @@ final class UpdateRunner {
     }
 
     func showLog() {
-        guard FileManager.default.fileExists(atPath: logURL.path) else { return }
-        NSWorkspace.shared.open(logURL)
+        if FileManager.default.fileExists(atPath: logURL.path) {
+            NSWorkspace.shared.open(logURL)
+        } else {
+            let dir = logURL.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(dir)
+        }
     }
 
     private func terminated(id: Int, code: Int32) {
