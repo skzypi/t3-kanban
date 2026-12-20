@@ -8,7 +8,8 @@ import KanbanCore
 final class ServerManager {
     nonisolated static let boardURL = URL(string: "http://localhost:3780")!
     nonisolated static let compactURL = URL(string: "http://localhost:3780/?view=compact")!
-    nonisolated static let apiURL = URL(string: "http://localhost:3780/api/board")!
+    /// Health probe target: `HEAD /` is answered by `server.js` with 405 right away (no database, no file read).
+    nonisolated static let healthURL = URL(string: "http://localhost:3780/")!
     nonisolated static let dataURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/T3 Kanban/data")
     nonisolated static let logURL = FileManager.default.homeDirectoryForCurrentUser
@@ -22,6 +23,9 @@ final class ServerManager {
     private var adoptedPid: Int32?
     /// Last problem worth showing in the popover (Polish), nil when fine.
     private(set) var lastError: String?
+    /// Starts made by `keepAlive` since the server last answered (drives the back-off in `ServerPlan`).
+    private var failedStarts = 0
+    private var lastKeepAliveStart: Date?
 
     init(config: AppConfig?, configError: String?) {
         self.config = config
@@ -74,15 +78,19 @@ final class ServerManager {
         }
     }
 
-    /// True when something answers on the board port (any HTTP status).
+    /// True when something answers on the board port (any HTTP status). Uses a cheap `HEAD /`.
     func isHealthy() async -> Bool {
-        let request = URLRequest(url: Self.apiURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)
+        var request = URLRequest(url: Self.healthURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)
+        request.httpMethod = "HEAD"
         let response = try? await URLSession.shared.data(for: request).1
         return ServerHealth.isRunning(statusCode: (response as? HTTPURLResponse)?.statusCode)
     }
 
-    /// Server answers: start/config errors are stale.
-    private func clearStartError() { lastError = nil }
+    /// Server answers: start/config errors are stale and the keep-alive back-off starts over.
+    private func clearStartError() {
+        lastError = nil
+        failedStarts = 0
+    }
 
     func ensureRunning() async {
         adoptPreviousServerIfAny()
@@ -101,7 +109,10 @@ final class ServerManager {
         let healthy = await isHealthy()
         if healthy { clearStartError() }
         if ServerPlan.keepAlive(phoneAccess: config?.phoneAccess == true, healthy: healthy,
-                                ownsRunningProcess: ownsRunningProcess) {
+                                ownsRunningProcess: ownsRunningProcess,
+                                failedStarts: failedStarts, lastStart: lastKeepAliveStart) {
+            failedStarts += 1
+            lastKeepAliveStart = Date()
             start()
         }
     }
