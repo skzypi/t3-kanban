@@ -6,7 +6,7 @@ import KanbanCore
 final class T3LaunchWatcher {
     private let server: ServerManager
     private let openBoard: Bool
-    private var lastOpened: Date?
+    private var gate = T3LaunchGate()
     private var token: NSObjectProtocol?
 
     init(server: ServerManager, openBoard: Bool) {
@@ -25,13 +25,13 @@ final class T3LaunchWatcher {
 
     private func handleLaunch(bundleID: String?) {
         guard bundleID == T3Launch.bundleID else { return }
-        let now = Date()
-        let open = T3Launch.shouldOpenBoard(bundleID: bundleID, enabled: openBoard, lastOpened: lastOpened, now: now)
-        if open { lastOpened = now }
+        let open = gate.begin(bundleID: bundleID, enabled: openBoard, now: Date())
         Task {
             await server.ensureRunning()
-            guard open, await server.waitUntilHealthy(timeout: 8) else { return }
-            NSWorkspace.shared.open(ServerManager.boardURL)
+            guard open else { return }
+            let healthy = await server.waitUntilHealthy(timeout: 8)
+            if healthy { NSWorkspace.shared.open(ServerManager.boardURL) }
+            gate.finish(opened: healthy, now: Date())
         }
     }
 }
