@@ -17,9 +17,9 @@ test('write_config is present in menubar/install.sh', () => {
 });
 
 for (const [label, repo, open, expected] of [
-  ['plain', '/Users/a/repo', 'true', true],
-  ['quote and backslash', '/Users/a"b\\c/re"po\\', 'true', true],
-  ['open board off', '/Users/x y/repo', 'false', false],
+  ['plain', '/opt/a/repo', 'true', true],
+  ['quote and backslash', '/opt/a"b\\c/re"po\\', 'true', true],
+  ['open board off', '/opt/x y/repo', 'false', false],
   ['unexpected value defaults on', '/r', 'garbage', true],
 ]) {
   test(`config.json roundtrips: ${label}`, { skip: !fn && 'no function' }, () => {
