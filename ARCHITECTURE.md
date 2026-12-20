@@ -1,23 +1,35 @@
 # Architecture
 
 T3 Kanban has two parts that run on the user's Mac and talk only to each other over `127.0.0.1`.
+Both read T3's database themselves, read only, with the same query and the same column rules.
 
 ```
  T3 Code (read only)                     Node server (server.js, port 3780)            Clients
  ~/.t3/userdata/                         ┌──────────────────────────────────┐
    statev2.sqlite  ── src/t3data.js ───▶ │ readThreads → autoColumn         │ ─ GET /api/board ─▶ browser board (public/)
-   server-runtime.json                   │   → applyOverride (src/columns)  │ ─ GET /api/board ─▶ menu bar app (icon counts)
+   server-runtime.json                   │   → applyOverride (src/columns)  │ ─ GET /api/board ─▶ popover (compact board)
    environment-id                        │ overrides store (src/overrides)  │ ◀ POST /api/override ─ drag & drop
+        │                                └──────────────────────────────────┘
+        │        shared: src/threads.sql (the query), src/column-rules.json (statuses, reply phrases)
+        │                                ┌──────────────────────────────────┐
+        └──── KanbanCore.T3Database ───▶ │ menu bar app: LocalBoard → icon  │  (no server needed for the icon)
                                          └──────────────────────────────────┘
- ~/Library/Application Support/T3 Kanban/data/overrides.json   ◀── manual card moves
+ ~/Library/Application Support/T3 Kanban/data/overrides.json   ◀── manual card moves (written by Node only)
 ```
+
+The app starts the Node server only when a board is opened (popover, "Pełna tablica", T3 Code launch)
+and passes `T3K_IDLE_EXIT_MS=600000`, so that server exits after 10 minutes without requests. A server
+started with `npm start` / `start.command` never exits by itself. A browser tab left hidden longer than
+that shows "Tablica śpi" and recovers by itself once the server runs again (click the menu bar icon).
 
 ## Parts
 
 | Part | Files | Job |
 |---|---|---|
-| Data layer | `src/t3data.js` | The only code that knows T3's schema. Opens `statev2.sqlite` read only (`node:sqlite`, busy timeout 2 s) and returns plain thread objects. Also reads T3's origin and environment id to build card links. |
-| Column logic | `src/columns.js` | Pure functions: `autoColumn` (where a thread belongs) and `applyOverride` (manual moves, see below). |
+| Query | `src/threads.sql` | The one SQL query against T3's schema, run by Node and by the app. |
+| Data layer | `src/t3data.js` | Runs `threads.sql` on `statev2.sqlite` read only (`node:sqlite`, busy timeout 2 s) and returns plain thread objects. Also reads T3's origin and environment id to build card links. |
+| Column logic | `src/columns.js`, `src/column-rules.json` | Pure functions: `autoColumn` (where a thread belongs) and `applyOverride` (manual moves, see below). Statuses and reply phrases are in the JSON file, shared with the app. |
+| Idle exit | `src/idle.js` | Exits the server after `T3K_IDLE_EXIT_MS` without requests (only set by the app). |
 | Overrides | `src/overrides.js` | Manual moves in a JSON file in the data folder. |
 | Request guard | `src/guard.js` | Accepts only `localhost`/`127.0.0.1` Host headers and same-origin JSON POSTs (blocks DNS rebinding and cross-site requests). |
 | Server | `server.js` | No dependencies. `GET /api/board`, `POST /api/override`, static files from `public/`. Listens on `127.0.0.1` only. |
@@ -28,18 +40,25 @@ T3 Kanban has two parts that run on the user's Mac and talk only to each other o
 
 | Type | Job |
 |---|---|
-| `ServerManager` | Starts `node server.js` if nothing answers on port 3780. Stops it on quit only if it started it itself (a server started by hand is left alone). |
-| `BoardPoller` | Reads `/api/board` every 5 s → `IconState` (red = to answer, yellow = to react, `!` = server down). At most one automatic start attempt per 30 s. |
-| `PopoverController` | 420×640 popover: compact board in a `WKWebView`, native footer, offline panel. The page is unloaded when the popover closes, so it does not poll in the background. |
+| `ServerManager` | Starts `node server.js` on demand if nothing answers on port 3780, with the idle exit set. Stops it on quit only if it started it itself (a server started by hand is left alone); adopts its own leftover server via `data/server.pid`. |
+| `BoardPoller` | Every 5 s `LocalBoard.read` on T3's database (off the main thread) → `IconState` (red = to answer, yellow = to react, `!` = T3 data cannot be read). No server involved. |
+| `PopoverController` | 420×640 popover: compact board in a `WKWebView`, native footer, offline panel. Opening it starts the server if needed; the page is unloaded when the popover closes, so it does not poll in the background. |
 | `T3LaunchWatcher` | When T3 Code (Beta or Nightly) launches: make sure the server runs, then open the board in the browser (`openBoardOnT3Launch`). |
-| `KanbanCore/*` | `AppConfig` (config.json), `BoardCounts`, `IconState`, `LinkPolicy` (which links open in the browser), `ServerHealth`, `ServerPlan` (start/stop decisions), `T3Launch`. |
+| `KanbanCore/*` | `T3Database` (read-only SQLite, `import SQLite3`), `ColumnRules` (Swift port of `columns.js`), `LocalBoard` (icon counts incl. manual moves), `AppConfig` (config.json), `BoardCounts`, `IconState`, `LinkPolicy` (which links open in the browser), `ServerHealth`, `ServerPlan` (start/stop decisions, idle exit), `T3Launch`. |
+
+### One source of truth for Node and Swift
+
+- The query is `src/threads.sql` and the rules are `src/column-rules.json`; the app reads both from `repoPath` on every poll.
+- `test/fixtures/columns-cases.json` (incl. Polish words and the 400-character tail) and `test/fixtures/t3-fixture.sql` + `.expected.json` run in both `npm test` and `swift test`.
+- JS `\b` is ASCII-only; the Swift port emulates it with `(?<![A-Za-z0-9_])`, and counts the tail in UTF-16 units like `slice(-400)`.
+- When T3 is closed its `-shm` file may be gone; Apple's SQLite then cannot open the WAL database read only, so the app reads it with `immutable=1` (Node's bundled SQLite creates the `-shm` file instead).
 
 ## Columns
 
 `autoColumn` in `src/columns.js`, first match wins:
 
 1. Closed in T3 (`settledOverride` 1, or `settledAt` set and no `settledOverride` 0) → **Done** (only the last 7 days are shown).
-2. An open T3 request (approval, question; any status other than `resolved`) → **To answer**.
+2. An open T3 request (approval, question; status `pending`) → **To answer**.
 3. Last run is active (`queued`, `preparing`, `starting`, `running`, `waiting`) → **In progress** (`W toku`).
 4. Last run finished (`completed`, `failed`, `interrupted`, `cancelled`, `rolled_back`): if the last assistant message asks for a reply (ends with `?`, or a call to answer in its last 400 characters, English and Polish) → **To answer**, otherwise → **To react**.
 5. Anything else (never run) → **To do**.
@@ -62,7 +81,8 @@ Subagent threads, archived and deleted threads are hidden. Snoozed threads are h
 
 - **Read only, local only.** T3's database is never written. The server binds to `127.0.0.1`; nothing leaves the Mac.
 - **No dependencies.** Node 22.13+ ships `node:sqlite`, so there is no `npm install` and nothing to audit.
-- **One file knows T3.** T3's database is internal and changes between versions; keeping all of it in `src/t3data.js` makes a breaking T3 update a one-file fix.
+- **One file knows T3.** T3's database is internal and changes between versions; keeping the query in `src/threads.sql` makes a breaking T3 update a one-file fix for both Node and the app.
+- **Server on demand.** The icon reads SQLite directly; Node (~50 MB) runs only while a board is in use.
 - **Web board reused in the popover.** The popover shows the same page in compact mode instead of a second native UI.
 - **Logic separate from UI.** Column rules, counts and server decisions are pure and tested; AppKit and DOM code only display them.
 - **Heuristic "To answer".** Detecting a question in text gives some false positives; a drag fixes a card, and the fix holds until T3's state changes.

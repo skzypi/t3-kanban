@@ -19,7 +19,7 @@ cd menubar && ./install.sh                  # build and install the app from thi
 
 ```sh
 npm test                    # Node: columns, overrides, guard, compact view, t3data on a fixture database
-cd menubar && swift test    # Swift: KanbanCore (config, counts, icon state, links, server plan, T3 launch)
+cd menubar && swift test    # Swift: KanbanCore (T3 database, column rules, counts, config, icon state, links, server plan, T3 launch)
 ```
 
 Both suites must pass before a change is merged. UI changes: also check the board in a browser and the popover (`T3K_DEBUG_WINDOW=1`).
@@ -28,8 +28,8 @@ Both suites must pass before a change is merged. UI changes: also check the boar
 
 | Change | File |
 |---|---|
-| T3 updated and the board broke | `src/t3data.js` (+ its fixture in `test/t3data.test.js`) |
-| Which column a session goes to | `src/columns.js` (+ `test/columns.test.js`) |
+| T3 updated and the board broke | `src/threads.sql` (+ `test/fixtures/t3-fixture.sql` and `.expected.json`; both test suites run them) |
+| Which column a session goes to | `src/column-rules.json` / `src/columns.js` and its Swift port `menubar/Sources/KanbanCore/ColumnRules.swift` (+ `test/fixtures/columns-cases.json`, run by both test suites) |
 | Board look | `public/style.css`, `public/app.js` |
 | Popover layout | `public/compact-model.js`, `menubar/Sources/T3KanbanApp/PopoverController.swift` |
 | When the server starts/stops | `menubar/Sources/KanbanCore/ServerPlan.swift` (+ tests) |

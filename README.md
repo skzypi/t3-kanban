@@ -3,7 +3,7 @@
 A kanban board for your [T3 Code](https://t3.codes) sessions, with a macOS menu bar app.
 **[Polski niżej ↓](#polski)**
 
-- Menu bar icon: **red** number = sessions waiting for your answer, **yellow** = finished and waiting for your reaction, **!** = board server not running.
+- Menu bar icon: **red** number = sessions waiting for your answer, **yellow** = finished and waiting for your reaction, **!** = T3's data cannot be read (details in the popover).
 - Click the icon: compact board with a project picker. Click a card to open the session in your browser.
 - Full board in the browser: <http://localhost:3780> (drag cards between columns to fix the automatic sorting).
 - The board opens by itself in your browser every time T3 Code starts (you can turn this off, see [Settings](#settings-and-files)).
@@ -23,9 +23,9 @@ If you use a menu bar manager (Bartender, Ice, Icey…), it may hide the new ico
 
 ## Known limitations
 
-- **T3 Code updates can break the board.** It reads T3's internal database, which is not a public API. If the counts or cards look wrong after a T3 update, the fix belongs in `src/t3data.js` (the only file that knows T3's tables).
+- **T3 Code updates can break the board.** It reads T3's internal database, which is not a public API. If the counts or cards look wrong after a T3 update, the fix belongs in `src/threads.sql` (the only query against T3's tables, used by the board and the menu bar app).
 - **The board opens on every T3 start.** Turn it off with `"openBoardOnT3Launch": false` in `config.json` (see below), then restart the app.
-- **Two processes.** The menu bar app runs a small Node server (`server.js`) next to itself; most of the memory is Node's.
+- **Node runs only while a board is open.** The menu bar icon reads T3's database itself. The board server (`server.js`) starts when you open the popover or the full board and stops after 10 minutes without requests; the first open after that takes about a second. A browser tab left in the background longer shows "Tablica śpi" until you click the menu bar icon.
 
 ## Columns
 
@@ -72,7 +72,7 @@ How it works inside: [ARCHITECTURE.md](ARCHITECTURE.md). How to change and test 
 
 Tablica kanban sesji [T3 Code](https://t3.codes) z aplikacją w pasku menu macOS.
 
-- Ikona w pasku: **czerwona** liczba = sesje czekające na Twoją odpowiedź, **żółta** = skończone, czekają na reakcję, **!** = serwer tablicy nie działa.
+- Ikona w pasku: **czerwona** liczba = sesje czekające na Twoją odpowiedź, **żółta** = skończone, czekają na reakcję, **!** = nie da się odczytać danych T3 (szczegóły w okienku).
 - Klik w ikonę: kompaktowa tablica z wyborem projektu. Klik w kartę otwiera sesję w przeglądarce.
 - Pełna tablica: <http://localhost:3780> (przeciągaj karty, żeby poprawić automatyczne sortowanie).
 - Tablica otwiera się sama w przeglądarce przy każdym starcie T3 Code (można wyłączyć, patrz niżej).
@@ -90,7 +90,7 @@ Ta sama komenda aktualizuje aplikację. Aktualizacja podmienia pobrany kod; jeś
 
 ### Znane ograniczenia
 
-- **Aktualizacja T3 Code może zepsuć tablicę.** Tablica czyta wewnętrzną bazę T3, która nie jest publicznym API. Jeśli po aktualizacji T3 liczby lub karty się nie zgadzają, poprawka należy do `src/t3data.js`.
+- **Aktualizacja T3 Code może zepsuć tablicę.** Tablica czyta wewnętrzną bazę T3, która nie jest publicznym API. Jeśli po aktualizacji T3 liczby lub karty się nie zgadzają, poprawka należy do `src/threads.sql`.
 - **Tablica otwiera się przy każdym starcie T3.** Wyłączysz to wpisem `"openBoardOnT3Launch": false` w `config.json`, potem uruchom aplikację ponownie.
 - **Testy aplikacji (`swift test`) wymagają pełnego Xcode**; same Command Line Tools nie mają XCTest.
 

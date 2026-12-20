@@ -183,7 +183,11 @@ async function refresh() {
     showBanner('');
     render();
   } catch (err) {
-    showBanner(`Nie mogę odczytać danych T3 (${err.message}). Pokazuję ostatni stan.`);
+    // fetch throws TypeError when nothing listens: the app's server sleeps after 10 idle minutes.
+    // This visible tab keeps polling, so the board comes back by itself once the server runs again.
+    showBanner(err instanceof TypeError
+      ? 'Tablica śpi (serwer wyłącza się po 10 min bez otwartej tablicy). Kliknij ikonę T3 Kanban w pasku menu, a strona odświeży się sama.'
+      : `Nie mogę odczytać danych T3 (${err.message}). Pokazuję ostatni stan.`);
   }
 }
 
