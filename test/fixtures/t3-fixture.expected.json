@@ -1,0 +1,95 @@
+{
+  "now": "2026-06-01T00:00:00.000Z",
+  "threads": [
+    {
+      "id": "a",
+      "projectId": "p1",
+      "projectName": "Projekt Zażółć",
+      "settled": false,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": "completed",
+      "lastAssistantText": "Nowe."
+    },
+    {
+      "id": "baddate",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": true,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": null,
+      "lastAssistantText": null
+    },
+    {
+      "id": "forced",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": true,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": null,
+      "lastAssistantText": null
+    },
+    {
+      "id": "orphan",
+      "projectId": "mcp:x",
+      "projectName": "(nieznany)",
+      "settled": false,
+      "snoozed": false,
+      "pendingRequest": true,
+      "runStatus": null,
+      "lastAssistantText": null
+    },
+    {
+      "id": "pl",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": false,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": "failed",
+      "lastAssistantText": "Nie wyszło, potwierdź dostęp."
+    },
+    {
+      "id": "reopened",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": false,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": "running",
+      "lastAssistantText": null
+    },
+    {
+      "id": "settled",
+      "projectId": "p1",
+      "projectName": "Projekt Zażółć",
+      "settled": true,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": null,
+      "lastAssistantText": null
+    },
+    {
+      "id": "snoozed",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": false,
+      "snoozed": true,
+      "pendingRequest": false,
+      "runStatus": "completed",
+      "lastAssistantText": "Który?"
+    },
+    {
+      "id": "woke",
+      "projectId": "p2",
+      "projectName": "Drugi",
+      "settled": false,
+      "snoozed": false,
+      "pendingRequest": false,
+      "runStatus": "completed",
+      "lastAssistantText": "Gotowe."
+    }
+  ]
+}

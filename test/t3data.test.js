@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -76,4 +76,19 @@ test('readThreads waits for a locked database instead of failing', async () => {
   await released;
   writer.close();
   assert.equal(count, 3);
+});
+
+// Shared with menubar/Tests (swift test): same DB script, same expected threads.
+test('readThreads matches the shared fixture', () => {
+  const dir = mkdtempSync(join(tmpdir(), 't3fx-'));
+  const path = join(dir, 'statev2.sqlite');
+  const db = new DatabaseSync(path);
+  db.exec(readFileSync(new URL('./fixtures/t3-fixture.sql', import.meta.url), 'utf8'));
+  db.close();
+  const expected = JSON.parse(readFileSync(new URL('./fixtures/t3-fixture.expected.json', import.meta.url), 'utf8'));
+  const got = readThreads(path, Date.parse(expected.now))
+    .map(({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText }) =>
+      ({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText }))
+    .sort((x, y) => (x.id < y.id ? -1 : 1));
+  assert.deepEqual(got, expected.threads);
 });
