@@ -2,7 +2,8 @@ import AppKit
 import WebKit
 import KanbanCore
 
-/// The 420×640 popover: compact board in a web view, native footer, offline panel.
+/// The 420×640 popover: compact board in a web view, native footer, offline panel, and the
+/// settings panel (gear in the footer) that takes the board's place until "←".
 /// Opening it starts the board server on demand (the icon itself needs no server).
 @MainActor
 final class PopoverController: NSViewController, NSPopoverDelegate {
@@ -20,7 +21,15 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
     /// The board server did not come up when the popover asked for it.
     private var serverDown = false
     private var isOffline: Bool { iconProblem != nil || serverDown }
+    private let settingsHost = NSView()
+    private var settingsView: SettingsView?
+    private var gear: SymbolButton!
+    private var showingSettings: Bool { settingsView != nil }
     var onRestarted: () -> Void = {}
+    /// Builds the settings panel's state and actions (owned by `AppDelegate`).
+    var makeSettings: () -> (config: AppConfig?, version: String, change: (AppConfig) -> String?) = {
+        (nil, "dev", { _ in nil })
+    }
     /// Opens the full board where the settings say; true = it opened.
     var onFullBoard: () async -> Bool = { false }
 
@@ -53,22 +62,27 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
 
         let footer = makeFooter()
 
-        let root = NSStackView(views: [offlinePanel, webView, footer])
+        settingsHost.isHidden = true
+        settingsHost.setContentHuggingPriority(.defaultLow, for: .vertical)
+
+        let root = NSStackView(views: [offlinePanel, webView, settingsHost, footer])
         root.orientation = .vertical
         root.spacing = 0
         root.alignment = .width
         webView.setContentHuggingPriority(.defaultLow, for: .vertical)
         offlinePanel.setContentHuggingPriority(.required, for: .vertical)
         root.frame = NSRect(origin: .zero, size: Self.size)
+        settingsHost.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         root.wantsLayer = true
         root.layer?.backgroundColor = Theme.bg.cgColor
         view = root
     }
 
-    /// Footer like the board header: hairline on top, caps buttons, small signature in the middle.
+    /// Footer like the board header: hairline on top, `PEŁNA TABLICA · POWERED BY LORD · ⚙`.
     private func makeFooter() -> NSView {
         let full = FlatButton("Pełna tablica", target: self, action: #selector(openFullBoard))
-        let quit = FlatButton("Zakończ", hoverColor: Theme.red, target: self, action: #selector(quit))
+        let gearButton = SymbolButton(symbol: "gearshape", label: "Ustawienia", target: self, action: #selector(toggleSettings))
+        gear = gearButton
         let signature = NSTextField(labelWithAttributedString: Theme.caps("Powered by LORD", size: 9, weight: .medium, color: Theme.line.blended(withFraction: 0.35, of: Theme.muted) ?? Theme.muted, kern: 2))
 
         let bar = NSView()
@@ -77,7 +91,7 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
         let hairline = NSView()
         hairline.wantsLayer = true
         hairline.layer?.backgroundColor = Theme.line.cgColor
-        for v in [hairline, full, signature, quit] {
+        for v in [hairline, full, signature, gearButton] {
             v.translatesAutoresizingMaskIntoConstraints = false
             bar.addSubview(v)
         }
@@ -89,8 +103,8 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
             hairline.heightAnchor.constraint(equalToConstant: 1),
             full.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 8),
             full.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
-            quit.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
-            quit.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
+            gearButton.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -6),
+            gearButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
             signature.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
             signature.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
         ])
@@ -143,8 +157,9 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
     }
 
     private func refreshOffline() {
-        offlinePanel.isHidden = !isOffline
-        webView.isHidden = isOffline
+        offlinePanel.isHidden = !isOffline || showingSettings
+        webView.isHidden = isOffline || showingSettings
+        settingsHost.isHidden = !showingSettings
         offlineLabel.stringValue = (iconProblem ?? server.lastError ?? "Serwer tablicy nie odpowiada.")
             + "\n\nLog: \(ServerManager.logURL.path)"
     }
@@ -163,6 +178,7 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
     /// Closed popover: unload the board so its page stops polling the server
     /// every 5 s; `toggle` loads it again on the next open.
     func popoverDidClose(_ notification: Notification) {
+        closeSettings()
         webView.stopLoading()
         webView.load(URLRequest(url: URL(string: "about:blank")!))
     }
@@ -173,11 +189,61 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
 
     @objc private func restart() {
         restartButton.isEnabled = false
+        settingsView?.setRestarting(true)
         Task {
             await server.restart()
             restartButton.isEnabled = true
+            closeSettings()
             onRestarted()
             openBoard()
+        }
+    }
+
+    // MARK: settings
+
+    @objc private func toggleSettings() {
+        if showingSettings { closeSettings() } else { openSettings() }
+    }
+
+    /// Built fresh on every open, so it shows the current config and login item state.
+    private func openSettings() {
+        let state = makeSettings()
+        let panel = SettingsView(config: state.config, version: state.version, actions: .init(
+            back: { [weak self] in self?.closeSettings() },
+            change: state.change,
+            restart: { [weak self] in self?.restart() },
+            showLog: { [weak self] in self?.showLog() },
+            quit: { [weak self] in self?.quit() }))
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        settingsHost.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.topAnchor.constraint(equalTo: settingsHost.topAnchor),
+            panel.bottomAnchor.constraint(equalTo: settingsHost.bottomAnchor),
+            panel.leadingAnchor.constraint(equalTo: settingsHost.leadingAnchor),
+            panel.trailingAnchor.constraint(equalTo: settingsHost.trailingAnchor),
+        ])
+        settingsView = panel
+        gear.isActive = true
+        refreshOffline()
+    }
+
+    private func closeSettings() {
+        settingsView?.removeFromSuperview()
+        settingsView = nil
+        gear?.isActive = false
+        if isViewLoaded { refreshOffline() }
+    }
+
+    /// The server log in the default app (Console); its folder when there is no log yet.
+    private func showLog() {
+        popover.performClose(nil)
+        let log = ServerManager.logURL
+        if FileManager.default.fileExists(atPath: log.path) {
+            NSWorkspace.shared.open(log)
+        } else {
+            let dir = log.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(dir)
         }
     }
 

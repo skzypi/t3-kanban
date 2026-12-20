@@ -35,17 +35,20 @@ enum Theme {
     }
 }
 
-/// Flat text button: muted caps, brightens on hover; optional red outline.
+/// Flat text button: muted caps (or `restColor`), brightens on hover; optional red outline.
 @MainActor
 final class FlatButton: NSButton {
     private let label: String
     private let hoverColor: NSColor
+    private let restColor: NSColor
     private let outlined: Bool
     private var hovering = false { didSet { refresh() } }
 
-    init(_ label: String, hoverColor: NSColor = Theme.text, outlined: Bool = false, target: AnyObject?, action: Selector) {
+    init(_ label: String, hoverColor: NSColor = Theme.text, restColor: NSColor = Theme.muted, outlined: Bool = false,
+         target: AnyObject?, action: Selector) {
         self.label = label
         self.hoverColor = hoverColor
+        self.restColor = restColor
         self.outlined = outlined
         super.init(frame: .zero)
         self.target = target
@@ -70,10 +73,47 @@ final class FlatButton: NSButton {
     override var isEnabled: Bool { didSet { refresh() } }
 
     private func refresh() {
-        let color = !isEnabled ? Theme.line : (hovering || outlined ? hoverColor : Theme.muted)
+        let color = !isEnabled ? Theme.line : (hovering || outlined ? hoverColor : restColor)
         attributedTitle = Theme.caps(label, color: color)
         layer?.backgroundColor = (outlined && hovering) ? Theme.red.withAlphaComponent(0.15).cgColor : nil
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+/// Borderless SF Symbol button (the footer gear): muted, brightens on hover, red while `isActive`.
+@MainActor
+final class SymbolButton: NSButton {
+    var isActive = false { didSet { refresh() } }
+    private var hovering = false { didSet { refresh() } }
+
+    init(symbol: String, label: String, target: AnyObject?, action: Selector) {
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        isBordered = false
+        focusRingType = .none
+        imagePosition = .imageOnly
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+        toolTip = label
+        setAccessibilityLabel(label)
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 30, height: 26) }
+
+    private func refresh() { contentTintColor = isActive ? Theme.red : (hovering ? Theme.text : Theme.muted) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

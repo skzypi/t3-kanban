@@ -11,15 +11,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watcher: T3LaunchWatcher!
     private var boardWindow: BoardWindowController!
     private var config: AppConfig?
+    private var configURL = AppConfig.fileURL
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainMenu.install()
-        let (config, configError) = Self.loadConfig()
+        let (config, configError) = loadConfig()
         self.config = config
         server = ServerManager(config: config, configError: configError)
         boardWindow = BoardWindowController(server: server)
         popover = PopoverController(server: server)
         status = StatusItemController()
+        status.style = config?.iconStyle ?? .both
         poller = BoardPoller(repoPath: config?.repoPath,
                              missingConfig: configError ?? "Brak pliku konfiguracji: \(AppConfig.fileURL.path)")
 
@@ -30,6 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         popover.onRestarted = { [weak self] in self?.poller.pollNow() }
         popover.onFullBoard = { [weak self] in await self?.openFullBoard() ?? false }
+        popover.makeSettings = { [weak self] in
+            let info = Bundle.main.infoDictionary
+            let version = AppConfig.versionLabel(short: info?["CFBundleShortVersionString"] as? String,
+                                                 build: info?["CFBundleVersion"] as? String)
+            return (self?.config, version, { [weak self] next in self?.apply(next) })
+        }
 
         watcher = T3LaunchWatcher(server: server, openBoard: config?.openBoardOnT3Launch ?? true,
                                   showBoard: { [weak self] in await self?.openFullBoard() ?? false })
@@ -44,6 +52,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default: break
         }
         Self.registerLoginItemOnce()
+    }
+
+    /// A change from the settings panel: save it, then hand it to the parts that use it.
+    /// The idle time reaches the server at its next start. Returns a Polish error if saving failed.
+    private func apply(_ next: AppConfig) -> String? {
+        config = next
+        server.config = next
+        watcher.openBoard = next.openBoardOnT3Launch
+        status.style = next.iconStyle
+        do {
+            try next.save(to: configURL)
+            return nil
+        } catch {
+            NSLog("T3 Kanban: saving \(configURL.path) failed: \(error)")
+            return "Nie udało się zapisać ustawień: \(error.localizedDescription)"
+        }
     }
 
     /// "Pełna tablica" and T3 Code launches: app window (default) or the default browser.
@@ -64,8 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// `T3K_CONFIG` overrides the config path (for `swift run` during development).
-    private static func loadConfig() -> (AppConfig?, String?) {
+    private func loadConfig() -> (AppConfig?, String?) {
         let url = ProcessInfo.processInfo.environment["T3K_CONFIG"].map(URL.init(fileURLWithPath:)) ?? AppConfig.fileURL
+        configURL = url
         do {
             return (try AppConfig.load(from: url), nil)
         } catch {

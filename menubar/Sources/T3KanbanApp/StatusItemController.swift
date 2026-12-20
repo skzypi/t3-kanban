@@ -6,6 +6,9 @@ import KanbanCore
 final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var onClick: (NSStatusBarButton) -> Void = { _ in }
+    /// What the icon shows next to the glyph (settings); applied at once.
+    var style: IconStyle = .both { didSet { update(state) } }
+    private var state: IconState = .idle
 
     override init() {
         super.init()
@@ -20,6 +23,7 @@ final class StatusItemController: NSObject {
     }
 
     func update(_ state: IconState) {
+        self.state = state
         guard let button = item.button else { return }
         switch state {
         case .offline:
@@ -32,7 +36,7 @@ final class StatusItemController: NSObject {
             button.toolTip = "T3 Kanban: nic nie czeka"
         case let .counts(answer, react):
             button.image = Self.symbol("rectangle.split.3x1", "T3 Kanban")
-            button.attributedTitle = Self.title(answer: answer, react: react)
+            button.attributedTitle = Self.title(IconBadge.of(state, style: style))
             button.toolTip = "T3 Kanban: \(answer) do odpowiedzi, \(react) do reakcji"
         }
     }
@@ -43,12 +47,22 @@ final class StatusItemController: NSObject {
         return image
     }
 
-    private static func title(answer: Int, react: Int) -> NSAttributedString {
+    private static func title(_ badge: IconBadge) -> NSAttributedString {
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        let out = NSMutableAttributedString()
-        for (value, color) in [(answer, NSColor.systemRed), (react, NSColor.systemYellow)] where value > 0 {
-            out.append(NSAttributedString(string: " \(value)", attributes: [.font: font, .foregroundColor: color]))
+        switch badge {
+        case .none:
+            return NSAttributedString(string: "")
+        case let .dot(answer):
+            let dot = NSFont.systemFont(ofSize: 9)
+            return NSAttributedString(string: " ●", attributes: [.font: dot, .baselineOffset: 1,
+                                                                 .foregroundColor: answer ? NSColor.systemRed : NSColor.systemYellow])
+        case let .counters(answer, react):
+            let out = NSMutableAttributedString()
+            for (value, color) in [(answer, NSColor.systemRed), (react, NSColor.systemYellow)] {
+                guard let value else { continue }
+                out.append(NSAttributedString(string: " \(value)", attributes: [.font: font, .foregroundColor: color]))
+            }
+            return out
         }
-        return out
     }
 }
