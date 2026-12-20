@@ -5,12 +5,13 @@ import KanbanCore
 /// The 420×640 popover: compact board in a web view, native footer, offline panel.
 /// Opening it starts the board server on demand (the icon itself needs no server).
 @MainActor
-final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDelegate, NSPopoverDelegate {
+final class PopoverController: NSViewController, NSPopoverDelegate {
     static let size = NSSize(width: 420, height: 640)
 
     private let server: ServerManager
     private let popover = NSPopover()
     private let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    private let links = ExternalLinks()
     private let offlinePanel = NSStackView()
     private let offlineLabel = NSTextField(wrappingLabelWithString: "")
     private lazy var restartButton = FlatButton("Uruchom ponownie", outlined: true, target: self, action: #selector(restart))
@@ -20,6 +21,8 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
     private var serverDown = false
     private var isOffline: Bool { iconProblem != nil || serverDown }
     var onRestarted: () -> Void = {}
+    /// Opens the full board where the settings say; true = it opened.
+    var onFullBoard: () async -> Bool = { false }
 
     init(server: ServerManager) {
         self.server = server
@@ -34,8 +37,8 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func loadView() {
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
+        webView.navigationDelegate = links
+        webView.uiDelegate = links
         webView.underPageBackgroundColor = Theme.bg
 
         offlineLabel.alignment = .center
@@ -180,32 +183,8 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
 
     @objc private func openFullBoard() {
         popover.performClose(nil)
-        Task {
-            await server.ensureRunning()
-            if await server.waitUntilHealthy(timeout: 6) { NSWorkspace.shared.open(ServerManager.boardURL) }
-        }
+        Task { _ = await onFullBoard() }
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
-
-    // MARK: links → default browser
-
-    /// `window.open(…, '_blank')` from a card click.
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url { NSWorkspace.shared.open(url) }
-        return nil
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        // targetFrame == nil is a new-window request: createWebViewWith handles it.
-        guard navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url,
-              !LinkPolicy.isBoard(url) else {
-            decisionHandler(.allow)
-            return
-        }
-        NSWorkspace.shared.open(url)
-        decisionHandler(.cancel)
-    }
 }

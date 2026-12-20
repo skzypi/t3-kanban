@@ -5,13 +5,17 @@ import KanbanCore
 @MainActor
 final class T3LaunchWatcher {
     private let server: ServerManager
-    private let openBoard: Bool
+    /// `openBoardOnT3Launch`, updated when settings change.
+    var openBoard: Bool
+    /// Opens the full board where the settings say (window or browser); true = it opened.
+    private let showBoard: () async -> Bool
     private var gate = T3LaunchGate()
     private var token: NSObjectProtocol?
 
-    init(server: ServerManager, openBoard: Bool) {
+    init(server: ServerManager, openBoard: Bool, showBoard: @escaping () async -> Bool) {
         self.server = server
         self.openBoard = openBoard
+        self.showBoard = showBoard
     }
 
     func start() {
@@ -29,9 +33,7 @@ final class T3LaunchWatcher {
         Task {
             await server.ensureRunning()
             guard open else { return }
-            let healthy = await server.waitUntilHealthy(timeout: 8)
-            if healthy { NSWorkspace.shared.open(ServerManager.boardURL) }
-            gate.finish(opened: healthy, now: Date())
+            gate.finish(opened: await showBoard(), now: Date())
         }
     }
 }

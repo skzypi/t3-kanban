@@ -2,7 +2,7 @@ import Foundation
 import KanbanCore
 
 /// Starts the board server (`node server.js`) on demand, for the popover and the browser board.
-/// A server the app starts exits by itself after `ServerPlan.idleExitMs` without requests.
+/// A server the app starts exits by itself after `config.idleExitMinutes` without requests.
 /// Stops it on quit only if this app started it.
 @MainActor
 final class ServerManager {
@@ -14,7 +14,8 @@ final class ServerManager {
     nonisolated static let logURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/T3 Kanban/server.log")
 
-    private let config: AppConfig?
+    /// Updated when settings change; the idle time applies from the next server start.
+    var config: AppConfig?
     private let configError: String?
     private var process: Process?
     /// Server started by an earlier app run (found via the PID file) and adopted as ours.
@@ -144,7 +145,7 @@ final class ServerManager {
         try? FileManager.default.createDirectory(at: Self.dataURL, withIntermediateDirectories: true)
         var env = ProcessInfo.processInfo.environment
         env["T3K_DATA_DIR"] = Self.dataURL.path
-        env["T3K_IDLE_EXIT_MS"] = String(ServerPlan.idleExitMs)
+        env["T3K_IDLE_EXIT_MS"] = String(config.idleExitMs)
         p.environment = env
         if let log = Self.openLog() {
             p.standardOutput = log

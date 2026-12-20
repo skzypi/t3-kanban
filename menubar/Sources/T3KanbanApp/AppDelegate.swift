@@ -9,10 +9,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var status: StatusItemController!
     private var popover: PopoverController!
     private var watcher: T3LaunchWatcher!
+    private var boardWindow: BoardWindowController!
+    private var config: AppConfig?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainMenu.install()
         let (config, configError) = Self.loadConfig()
+        self.config = config
         server = ServerManager(config: config, configError: configError)
+        boardWindow = BoardWindowController(server: server)
         popover = PopoverController(server: server)
         status = StatusItemController()
         poller = BoardPoller(repoPath: config?.repoPath,
@@ -24,14 +29,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.popover.show(state: state, problem: self?.poller.problem)
         }
         popover.onRestarted = { [weak self] in self?.poller.pollNow() }
+        popover.onFullBoard = { [weak self] in await self?.openFullBoard() ?? false }
 
-        watcher = T3LaunchWatcher(server: server, openBoard: config?.openBoardOnT3Launch ?? true)
+        watcher = T3LaunchWatcher(server: server, openBoard: config?.openBoardOnT3Launch ?? true,
+                                  showBoard: { [weak self] in await self?.openFullBoard() ?? false })
         watcher.start()
 
         // The icon reads T3's database itself; the server starts only when a board is opened.
         poller.start()
-        if ProcessInfo.processInfo.environment["T3K_DEBUG_WINDOW"] == "1" { popover.showInWindow() }
+        // Development aids: "1" = popover content in a window, "board" = the full board window.
+        switch ProcessInfo.processInfo.environment["T3K_DEBUG_WINDOW"] {
+        case "1": popover.showInWindow()
+        case "board": Task { _ = await openFullBoard() }
+        default: break
+        }
         Self.registerLoginItemOnce()
+    }
+
+    /// "Pełna tablica" and T3 Code launches: app window (default) or the default browser.
+    private func openFullBoard() async -> Bool {
+        switch config?.fullBoardIn ?? .window {
+        case .window:
+            return await boardWindow.show()
+        case .browser:
+            await server.ensureRunning()
+            guard await server.waitUntilHealthy(timeout: 8) else { return false }
+            NSWorkspace.shared.open(ServerManager.boardURL)
+            return true
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
