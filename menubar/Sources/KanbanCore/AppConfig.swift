@@ -18,21 +18,27 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var iconStyle: IconStyle
     /// Idle minutes before a server the app started exits; one of `idleExitMinuteChoices`.
     public var idleExitMinutes: Int
+    /// Keep the board server always up, so the board can be opened from the phone through T3.
+    public var phoneAccess: Bool
 
     public static let idleExitMinuteChoices = [5, 10, 30]
     public static let defaultIdleExitMinutes = ServerPlan.idleExitMs / 60_000
 
     public var idleExitMs: Int { idleExitMinutes * 60_000 }
+    /// `T3K_IDLE_EXIT_MS` for the server the app starts: 0 means "never exit".
+    public var serverIdleExitMs: Int { phoneAccess ? 0 : idleExitMs }
 
     public init(repoPath: String, nodePath: String, openBoardOnT3Launch: Bool,
                 fullBoardIn: BoardTarget = .window, iconStyle: IconStyle = .both,
-                idleExitMinutes: Int = AppConfig.defaultIdleExitMinutes) {
+                idleExitMinutes: Int = AppConfig.defaultIdleExitMinutes,
+                phoneAccess: Bool = false) {
         self.repoPath = repoPath
         self.nodePath = nodePath
         self.openBoardOnT3Launch = openBoardOnT3Launch
         self.fullBoardIn = fullBoardIn
         self.iconStyle = iconStyle
         self.idleExitMinutes = Self.idleExitMinuteChoices.contains(idleExitMinutes) ? idleExitMinutes : Self.defaultIdleExitMinutes
+        self.phoneAccess = phoneAccess
     }
 
     public init(from decoder: Decoder) throws {
@@ -46,7 +52,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
             openBoardOnT3Launch: optional(Bool.self, .openBoardOnT3Launch) ?? true,
             fullBoardIn: optional(String.self, .fullBoardIn).flatMap(BoardTarget.init(rawValue:)) ?? .window,
             iconStyle: optional(String.self, .iconStyle).flatMap(IconStyle.init(rawValue:)) ?? .both,
-            idleExitMinutes: optional(Int.self, .idleExitMinutes) ?? Self.defaultIdleExitMinutes)
+            idleExitMinutes: optional(Int.self, .idleExitMinutes) ?? Self.defaultIdleExitMinutes,
+            phoneAccess: optional(Bool.self, .phoneAccess) ?? false)
     }
 
     public static var fileURL: URL {

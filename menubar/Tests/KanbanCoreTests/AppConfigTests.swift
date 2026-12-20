@@ -50,6 +50,17 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(c.iconStyle, .both)
         XCTAssertEqual(c.idleExitMinutes, 10)
         XCTAssertEqual(c.idleExitMs, 600_000)
+        XCTAssertFalse(c.phoneAccess)
+    }
+    func testReadsPhoneAccess() throws {
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","phoneAccess":true}"#))
+        XCTAssertTrue(c.phoneAccess)
+    }
+    func testServerIdleExitMsFollowsPhoneAccess() {
+        var c = AppConfig(repoPath: "/r", nodePath: "/n", openBoardOnT3Launch: true, idleExitMinutes: 5)
+        XCTAssertEqual(c.serverIdleExitMs, 300_000)
+        c.phoneAccess = true
+        XCTAssertEqual(c.serverIdleExitMs, 0)
     }
     func testUnknownValuesFallBack() throws {
         let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":"tab","iconStyle":"huge","idleExitMinutes":7}"#))
@@ -58,7 +69,7 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(c.idleExitMinutes, 10)
     }
     func testWrongTypesFallBack() throws {
-        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":1,"iconStyle":null,"idleExitMinutes":"5"}"#))
+        let c = try AppConfig.load(from: write(#"{"repoPath":"/r","nodePath":"/n","fullBoardIn":1,"iconStyle":null,"idleExitMinutes":"5","phoneAccess":"yes"}"#))
         XCTAssertEqual(c, AppConfig(repoPath: "/r", nodePath: "/n", openBoardOnT3Launch: true))
     }
     func testReadsNewFields() throws {
@@ -72,9 +83,11 @@ final class AppConfigTests: XCTestCase {
     func testSaveRoundTripsAndKeepsUnknownKeys() throws {
         let file = try write(#"{"repoPath":"/old","nodePath":"/n","future":1}"#)
         let c = AppConfig(repoPath: "/r \"q\"", nodePath: "/n", openBoardOnT3Launch: false,
-                          fullBoardIn: .browser, iconStyle: .answerOnly, idleExitMinutes: 5)
+                          fullBoardIn: .browser, iconStyle: .answerOnly, idleExitMinutes: 5,
+                          phoneAccess: true)
         try c.save(to: file)
         XCTAssertEqual(try AppConfig.load(from: file), c)
+        XCTAssertTrue(try AppConfig.load(from: file).phoneAccess)
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
         XCTAssertEqual(raw?["future"] as? Int, 1)
         XCTAssertEqual(raw?["iconStyle"] as? String, "answerOnly")
