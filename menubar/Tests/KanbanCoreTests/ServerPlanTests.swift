@@ -19,6 +19,21 @@ final class ServerPlanTests: XCTestCase {
         XCTAssertEqual(ServerPlan.onRestart(healthy: false, ownsRunningProcess: false), .start)
     }
 
+    func testKeepAliveStartsWhenDown() {
+        XCTAssertTrue(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: false))
+    }
+    func testKeepAliveLeavesHealthyAlone() {
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: true, healthy: true, ownsRunningProcess: false))
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: true, healthy: false, ownsRunningProcess: true)) // still booting
+        XCTAssertFalse(ServerPlan.keepAlive(phoneAccess: false, healthy: false, ownsRunningProcess: false))
+    }
+    func testPhoneAccessChangeRestartsOwned() {
+        XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: true, ownsRunningProcess: true), .restartOwned)
+        XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: false, ownsRunningProcess: true), .restartOwned)
+        XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: true, ownsRunningProcess: false), .start)
+        XCTAssertEqual(ServerPlan.onPhoneAccessChange(on: false, ownsRunningProcess: false), .none)
+    }
+
     func testParsePid() {
         XCTAssertEqual(ServerPlan.parsePid("1234\n"), 1234)
         XCTAssertEqual(ServerPlan.parsePid(" 42 "), 42)

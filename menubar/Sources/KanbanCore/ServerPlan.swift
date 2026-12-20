@@ -12,6 +12,21 @@ public enum ServerPlan {
 
     public static func onQuit(ownsRunningProcess: Bool) -> Bool { ownsRunningProcess }
 
+    // MARK: Phone access (keep the server up)
+
+    /// Periodic check while phone access is on: true = start the server now. Starts only when
+    /// nothing answers and we do not own a booting process (same rule as `onHealthCheck`).
+    public static func keepAlive(phoneAccess: Bool, healthy: Bool, ownsRunningProcess: Bool) -> Bool {
+        phoneAccess && onHealthCheck(healthy: healthy, ownsRunningProcess: ownsRunningProcess) == .start
+    }
+
+    /// The ⚙ switch changed: restart our own server so its idle-exit setting matches the new value;
+    /// with no own server, start one only when turned on. A foreign server is never touched.
+    public static func onPhoneAccessChange(on: Bool, ownsRunningProcess: Bool) -> Action {
+        if ownsRunningProcess { return .restartOwned }
+        return on ? .start : .none
+    }
+
     // MARK: On demand
 
     /// The app starts the server only for the board (popover, browser) and lets it exit after this
