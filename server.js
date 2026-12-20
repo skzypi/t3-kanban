@@ -6,6 +6,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLUMNS, applyOverride, autoColumn } from './src/columns.js';
 import { isAllowedRequest } from './src/guard.js';
+import { createIdleExit } from './src/idle.js';
 import { createOverrideStore } from './src/overrides.js';
 import { readT3Runtime, readThreads } from './src/t3data.js';
 
@@ -63,6 +64,7 @@ async function readJson(req) {
 }
 
 const server = createServer(async (req, res) => {
+  idle?.touch();
   const url = new URL(req.url, 'http://localhost');
   const allowed = isAllowedRequest({ method: req.method, host: req.headers.host, origin: req.headers.origin, contentType: req.headers['content-type'] }, PORT);
   if (!allowed) return send(res, 403, { error: 'forbidden' });
@@ -94,5 +96,11 @@ const server = createServer(async (req, res) => {
     send(res, 500, { error: String(err?.message || err) });
   }
 });
+
+// Set only by the menu bar app (server on demand); unset = run until stopped.
+const IDLE_EXIT_MS = Number(process.env.T3K_IDLE_EXIT_MS) || 0;
+const idle = IDLE_EXIT_MS > 0
+  ? createIdleExit({ ms: IDLE_EXIT_MS, onIdle: () => { console.log('T3 Kanban: idle, exiting'); server.close(); process.exit(0); } })
+  : null;
 
 server.listen(PORT, '127.0.0.1', () => console.log(`T3 Kanban: http://localhost:${PORT}`));

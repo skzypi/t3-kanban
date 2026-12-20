@@ -1,21 +1,26 @@
 import Foundation
 import KanbanCore
 
-/// Asks `/api/board` every 5 s and turns the answer into an icon state.
+/// Every 5 s reads T3's database directly (no server needed) and turns it into an icon state.
 @MainActor
 final class BoardPoller {
     static let interval: TimeInterval = 5
-    /// At most one automatic start attempt per this many seconds (no restart loop).
-    static let ensureEvery: TimeInterval = 30
 
     var onUpdate: (IconState) -> Void = { _ in }
     private(set) var state: IconState = .idle
-    private let server: ServerManager
+    /// Why the icon shows "!" (Polish), nil when fine.
+    private(set) var problem: String?
+    private let repoPath: String?
+    private let missingConfig: String
+    private let dbPath = LocalBoard.defaultDBPath()
+    private let movesURL = ServerManager.dataURL.appendingPathComponent("overrides.json")
     private var timer: Timer?
     private var inFlight = false
-    private var lastEnsure: Date?
 
-    init(server: ServerManager) { self.server = server }
+    init(repoPath: String?, missingConfig: String) {
+        self.repoPath = repoPath
+        self.missingConfig = missingConfig
+    }
 
     func start() {
         pollNow()
@@ -27,33 +32,17 @@ final class BoardPoller {
     func pollNow() {
         guard !inFlight else { return }
         inFlight = true
+        let repo = repoPath, db = dbPath, moves = movesURL, missing = missingConfig
         Task {
-            defer { inFlight = false }
-            let (result, problem) = await Self.fetchCounts()
-            server.noteBoardProblem(problem)
-            state = IconState.from(result)
+            // SQLite work off the main thread; a busy database may wait up to 2 s.
+            let result = await Task.detached(priority: .utility) { () -> Result<BoardCounts, LocalBoardError> in
+                guard let repo else { return .failure(LocalBoardError(message: missing)) }
+                return LocalBoard.read(repoPath: repo, dbPath: db, movesURL: moves, now: Date())
+            }.value
+            inFlight = false
+            if case .failure(let error) = result { problem = error.message } else { problem = nil }
+            state = IconState.from(result.mapError { $0 as Error })
             onUpdate(state)
-            if state == .offline, lastEnsure.map({ Date().timeIntervalSince($0) > Self.ensureEvery }) ?? true {
-                lastEnsure = Date()
-                await server.ensureRunning()
-            }
-        }
-    }
-
-    struct BoardProblem: Error { let message: String }
-
-    /// Result for the icon, plus a user-facing problem when the server answered with an error.
-    private nonisolated static func fetchCounts() async -> (Result<BoardCounts, Error>, String?) {
-        do {
-            let request = URLRequest(url: ServerManager.apiURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if let problem = ServerHealth.problem(statusCode: code, body: data) {
-                return (.failure(BoardProblem(message: problem)), problem)
-            }
-            return (.success(try BoardCounts.parse(data)), nil)
-        } catch {
-            return (.failure(error), nil)
         }
     }
 }

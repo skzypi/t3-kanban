@@ -3,6 +3,7 @@ import WebKit
 import KanbanCore
 
 /// The 420×640 popover: compact board in a web view, native footer, offline panel.
+/// Opening it starts the board server on demand (the icon itself needs no server).
 @MainActor
 final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDelegate, NSPopoverDelegate {
     static let size = NSSize(width: 420, height: 640)
@@ -13,7 +14,11 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
     private let offlinePanel = NSStackView()
     private let offlineLabel = NSTextField(wrappingLabelWithString: "")
     private lazy var restartButton = FlatButton("Uruchom ponownie", outlined: true, target: self, action: #selector(restart))
-    private var state: IconState = .idle
+    /// T3 data cannot be read (icon "!"), Polish, nil when fine.
+    private var iconProblem: String?
+    /// The board server did not come up when the popover asked for it.
+    private var serverDown = false
+    private var isOffline: Bool { iconProblem != nil || serverDown }
     var onRestarted: () -> Void = {}
 
     init(server: ServerManager) {
@@ -104,7 +109,7 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         refreshOffline()
-        reloadBoard()
+        openBoard()
     }
 
     /// Development aid (`T3K_DEBUG_WINDOW=1`): the same content in a normal window,
@@ -119,25 +124,37 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
         window.makeKeyAndOrderFront(nil)
         debugWindow = window
         refreshOffline()
-        reloadBoard()
+        openBoard()
     }
     private var debugWindow: NSWindow?
 
-    /// Called on every poll result.
-    func show(state: IconState) {
-        let wasOffline = self.state == .offline
-        self.state = state
+    private var isVisible: Bool { popover.isShown || debugWindow != nil }
+
+    /// Called on every poll result (`problem` explains an `.offline` icon).
+    func show(state: IconState, problem: String?) {
+        let wasOffline = isOffline
+        iconProblem = state == .offline ? (problem ?? "Nie mogę odczytać danych T3.") : nil
         guard isViewLoaded else { return }
         refreshOffline()
-        if wasOffline && state != .offline && (popover.isShown || debugWindow != nil) { reloadBoard() }
+        if wasOffline && !isOffline && isVisible { reloadBoard() }
     }
 
     private func refreshOffline() {
-        let offline = state == .offline
-        offlinePanel.isHidden = !offline
-        webView.isHidden = offline
-        offlineLabel.stringValue = (server.lastError ?? "Serwer tablicy nie odpowiada.")
+        offlinePanel.isHidden = !isOffline
+        webView.isHidden = isOffline
+        offlineLabel.stringValue = (iconProblem ?? server.lastError ?? "Serwer tablicy nie odpowiada.")
             + "\n\nLog: \(ServerManager.logURL.path)"
+    }
+
+    /// Start the server if needed (first open after idle takes ~1 s), then load the compact board.
+    private func openBoard() {
+        Task {
+            await server.ensureRunning()
+            let healthy = await server.waitUntilHealthy(timeout: 6)
+            serverDown = !healthy
+            refreshOffline()
+            if healthy && isVisible { reloadBoard() }
+        }
     }
 
     /// Closed popover: unload the board so its page stops polling the server
@@ -157,14 +174,16 @@ final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDeleg
             await server.restart()
             restartButton.isEnabled = true
             onRestarted()
-            refreshOffline()
-            reloadBoard()
+            openBoard()
         }
     }
 
     @objc private func openFullBoard() {
-        NSWorkspace.shared.open(ServerManager.boardURL)
         popover.performClose(nil)
+        Task {
+            await server.ensureRunning()
+            if await server.waitUntilHealthy(timeout: 6) { NSWorkspace.shared.open(ServerManager.boardURL) }
+        }
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

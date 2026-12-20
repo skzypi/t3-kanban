@@ -1,7 +1,9 @@
 import Foundation
 import KanbanCore
 
-/// Keeps the board server (`node server.js`) alive. Stops it only if this app started it.
+/// Starts the board server (`node server.js`) on demand, for the popover and the browser board.
+/// A server the app starts exits by itself after `ServerPlan.idleExitMs` without requests.
+/// Stops it on quit only if this app started it.
 @MainActor
 final class ServerManager {
     nonisolated static let boardURL = URL(string: "http://localhost:3780")!
@@ -78,17 +80,8 @@ final class ServerManager {
         return ServerHealth.isRunning(statusCode: (response as? HTTPURLResponse)?.statusCode)
     }
 
-    private static let boardProblemPrefix = "Tablica zwraca błąd"
-
-    /// Server answers: start/config errors are stale, a board error stays until the poller clears it.
-    private func clearStartError() {
-        if lastError?.hasPrefix(Self.boardProblemPrefix) != true { lastError = nil }
-    }
-
-    /// The poller reports what `/api/board` said (nil = fine).
-    func noteBoardProblem(_ problem: String?) {
-        if let problem { lastError = problem } else if lastError?.hasPrefix(Self.boardProblemPrefix) == true { lastError = nil }
-    }
+    /// Server answers: start/config errors are stale.
+    private func clearStartError() { lastError = nil }
 
     func ensureRunning() async {
         adoptPreviousServerIfAny()
@@ -151,6 +144,7 @@ final class ServerManager {
         try? FileManager.default.createDirectory(at: Self.dataURL, withIntermediateDirectories: true)
         var env = ProcessInfo.processInfo.environment
         env["T3K_DATA_DIR"] = Self.dataURL.path
+        env["T3K_IDLE_EXIT_MS"] = String(ServerPlan.idleExitMs)
         p.environment = env
         if let log = Self.openLog() {
             p.standardOutput = log
@@ -162,7 +156,7 @@ final class ServerManager {
                 guard let self, self.process === proc else { return }
                 self.process = nil
                 self.removePidFile()
-                self.lastError = "Serwer tablicy zakończył się (kod \(code)). Log: \(Self.logURL.path)"
+                self.lastError = ServerPlan.exitMessage(code: code, logPath: Self.logURL.path)
             }
         }
         do {

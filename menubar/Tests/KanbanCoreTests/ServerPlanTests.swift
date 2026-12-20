@@ -46,4 +46,10 @@ final class ServerPlanTests: XCTestCase {
         XCTAssertEqual(ServerPlan.onPidFile(contents: "junk", isAlive: true, commandLine: cmd), .discard)
         XCTAssertEqual(ServerPlan.onPidFile(contents: nil, isAlive: true, commandLine: cmd), .discard)
     }
+    func testExitMessage() {
+        XCTAssertNil(ServerPlan.exitMessage(code: 0, logPath: "/l/server.log"), "idle exit is normal")
+        let m = ServerPlan.exitMessage(code: 1, logPath: "/l/server.log")
+        XCTAssertTrue(m?.contains("kod 1") == true && m?.contains("/l/server.log") == true, m ?? "nil")
+    }
+    func testIdleExitIsTenMinutes() { XCTAssertEqual(ServerPlan.idleExitMs, 600_000) }
 }

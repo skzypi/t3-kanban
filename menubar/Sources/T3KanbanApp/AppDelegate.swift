@@ -15,24 +15,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         server = ServerManager(config: config, configError: configError)
         popover = PopoverController(server: server)
         status = StatusItemController()
-        poller = BoardPoller(server: server)
+        poller = BoardPoller(repoPath: config?.repoPath,
+                             missingConfig: configError ?? "Brak pliku konfiguracji: \(AppConfig.fileURL.path)")
 
         status.onClick = { [weak self] button in self?.popover.toggle(relativeTo: button) }
         poller.onUpdate = { [weak self] state in
             self?.status.update(state)
-            self?.popover.show(state: state)
+            self?.popover.show(state: state, problem: self?.poller.problem)
         }
         popover.onRestarted = { [weak self] in self?.poller.pollNow() }
 
         watcher = T3LaunchWatcher(server: server, openBoard: config?.openBoardOnT3Launch ?? true)
         watcher.start()
 
-        Task {
-            await server.ensureRunning()
-            _ = await server.waitUntilHealthy(timeout: 5)
-            poller.start()
-            if ProcessInfo.processInfo.environment["T3K_DEBUG_WINDOW"] == "1" { popover.showInWindow() }
-        }
+        // The icon reads T3's database itself; the server starts only when a board is opened.
+        poller.start()
+        if ProcessInfo.processInfo.environment["T3K_DEBUG_WINDOW"] == "1" { popover.showInWindow() }
         Self.registerLoginItemOnce()
     }
 

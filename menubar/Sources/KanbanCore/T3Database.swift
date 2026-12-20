@@ -109,11 +109,16 @@ public enum T3Database {
 
     /// ISO 8601 like JS `Date.parse`; nil where JS gives NaN (the row is then neither dropped nor snoozed).
     static func parseDate(_ s: String) -> Date? {
-        let f = ISO8601DateFormatter()
-        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime], [.withFullDate]] {
-            f.formatOptions = options
-            if let d = f.date(from: s) { return d }
-        }
+        for f in dateFormatters { if let d = f.date(from: s) { return d } }
         return nil
+    }
+
+    /// Created once (expensive); ISO8601DateFormatter is thread-safe for parsing.
+    nonisolated(unsafe) private static let dateFormatters: [ISO8601DateFormatter] = [
+        [.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime], [.withFullDate],
+    ].map { (options: ISO8601DateFormatter.Options) in
+        let f = ISO8601DateFormatter()
+        f.formatOptions = options
+        return f
     }
 }

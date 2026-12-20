@@ -12,6 +12,17 @@ public enum ServerPlan {
 
     public static func onQuit(ownsRunningProcess: Bool) -> Bool { ownsRunningProcess }
 
+    // MARK: On demand
+
+    /// The app starts the server only for the board (popover, browser) and lets it exit after this
+    /// many milliseconds without requests (`T3K_IDLE_EXIT_MS` in `server.js`).
+    public static let idleExitMs = 600_000
+
+    /// What to show after our server exited: nil for code 0 (the normal idle exit).
+    public static func exitMessage(code: Int32, logPath: String) -> String? {
+        code == 0 ? nil : "Serwer tablicy zakończył się (kod \(code)). Log: \(logPath)"
+    }
+
     public static func onRestart(healthy: Bool, ownsRunningProcess: Bool) -> Action {
         if ownsRunningProcess { return .restartOwned }
         return healthy ? .reloadOnly : .start

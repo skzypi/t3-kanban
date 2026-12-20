@@ -1,7 +1,7 @@
 import AppKit
 import KanbanCore
 
-/// The menu bar icon: grey board glyph, red "to answer" and yellow "to react" counters, "!" when offline.
+/// The menu bar icon: grey board glyph, red "to answer" and yellow "to react" counters, "!" when T3 data cannot be read.
 @MainActor
 final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -23,9 +23,9 @@ final class StatusItemController: NSObject {
         guard let button = item.button else { return }
         switch state {
         case .offline:
-            button.image = Self.symbol("exclamationmark.triangle", "T3 Kanban: serwer nie odpowiada")
+            button.image = Self.symbol("exclamationmark.triangle", "T3 Kanban: nie mogę odczytać danych T3")
             button.attributedTitle = NSAttributedString(string: "")
-            button.toolTip = "T3 Kanban: serwer tablicy nie odpowiada"
+            button.toolTip = "T3 Kanban: nie mogę odczytać danych T3 (szczegóły po kliknięciu)"
         case .idle:
             button.image = Self.symbol("rectangle.split.3x1", "T3 Kanban")
             button.attributedTitle = NSAttributedString(string: "")

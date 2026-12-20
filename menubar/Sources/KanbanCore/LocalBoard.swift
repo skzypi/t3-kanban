@@ -3,6 +3,8 @@ import Foundation
 public struct LocalBoardError: Error, Equatable, Sendable {
     /// Polish, shown in the popover.
     public let message: String
+
+    public init(message: String) { self.message = message }
 }
 
 /// The icon counts, computed in the app from T3's database (the same rules as the Node board).
