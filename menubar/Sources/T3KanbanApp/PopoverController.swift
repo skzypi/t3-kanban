@@ -1,0 +1,184 @@
+import AppKit
+import WebKit
+import KanbanCore
+
+/// The 420×640 popover: compact board in a web view, native footer, offline panel.
+@MainActor
+final class PopoverController: NSViewController, WKNavigationDelegate, WKUIDelegate {
+    static let size = NSSize(width: 420, height: 640)
+
+    private let server: ServerManager
+    private let popover = NSPopover()
+    private let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    private let offlinePanel = NSStackView()
+    private let offlineLabel = NSTextField(wrappingLabelWithString: "")
+    private lazy var restartButton = FlatButton("Uruchom ponownie", outlined: true, target: self, action: #selector(restart))
+    private var state: IconState = .idle
+    var onRestarted: () -> Void = {}
+
+    init(server: ServerManager) {
+        self.server = server
+        super.init(nibName: nil, bundle: nil)
+        popover.behavior = .transient
+        popover.contentSize = Self.size
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.contentViewController = self
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func loadView() {
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.underPageBackgroundColor = Theme.bg
+
+        offlineLabel.alignment = .center
+        offlineLabel.textColor = Theme.muted
+        offlineLabel.font = Theme.font(13, .regular)
+        offlinePanel.orientation = .vertical
+        offlinePanel.spacing = 16
+        offlinePanel.edgeInsets = NSEdgeInsets(top: 28, left: 24, bottom: 28, right: 24)
+        offlinePanel.addArrangedSubview(offlineLabel)
+        offlinePanel.addArrangedSubview(restartButton)
+        offlinePanel.isHidden = true
+
+        let footer = makeFooter()
+
+        let root = NSStackView(views: [offlinePanel, webView, footer])
+        root.orientation = .vertical
+        root.spacing = 0
+        root.alignment = .width
+        webView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        offlinePanel.setContentHuggingPriority(.required, for: .vertical)
+        root.frame = NSRect(origin: .zero, size: Self.size)
+        root.wantsLayer = true
+        root.layer?.backgroundColor = Theme.bg.cgColor
+        view = root
+    }
+
+    /// Footer like the board header: hairline on top, caps buttons, small signature in the middle.
+    private func makeFooter() -> NSView {
+        let full = FlatButton("Pełna tablica", target: self, action: #selector(openFullBoard))
+        let quit = FlatButton("Zakończ", hoverColor: Theme.red, target: self, action: #selector(quit))
+        let signature = NSTextField(labelWithAttributedString: Theme.caps("Powered by LORD", size: 9, weight: .medium, color: Theme.line.blended(withFraction: 0.35, of: Theme.muted) ?? Theme.muted, kern: 2))
+
+        let bar = NSView()
+        bar.wantsLayer = true
+        bar.layer?.backgroundColor = Theme.bg.cgColor
+        let hairline = NSView()
+        hairline.wantsLayer = true
+        hairline.layer?.backgroundColor = Theme.line.cgColor
+        for v in [hairline, full, signature, quit] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            bar.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            bar.heightAnchor.constraint(equalToConstant: 38),
+            hairline.topAnchor.constraint(equalTo: bar.topAnchor),
+            hairline.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
+            hairline.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            hairline.heightAnchor.constraint(equalToConstant: 1),
+            full.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 8),
+            full.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
+            quit.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -8),
+            quit.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
+            signature.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
+            signature.centerYAnchor.constraint(equalTo: bar.centerYAnchor, constant: 0.5),
+        ])
+        return bar
+    }
+
+    /// Paint the popover frame (and its arrow) in the board background.
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        if let frame = view.window?.contentView?.superview {
+            frame.wantsLayer = true
+            frame.layer?.backgroundColor = Theme.bg.cgColor
+        }
+    }
+
+    func toggle(relativeTo button: NSStatusBarButton) {
+        if popover.isShown { popover.performClose(nil); return }
+        _ = view
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+        refreshOffline()
+        reloadBoard()
+    }
+
+    /// Development aid (`T3K_DEBUG_WINDOW=1`): the same content in a normal window,
+    /// for when a menu bar manager hides the status item.
+    func showInWindow() {
+        popover.contentViewController = nil
+        let window = NSWindow(contentViewController: self)
+        window.title = "T3 Kanban (debug)"
+        window.setContentSize(Self.size)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        debugWindow = window
+        refreshOffline()
+        reloadBoard()
+    }
+    private var debugWindow: NSWindow?
+
+    /// Called on every poll result.
+    func show(state: IconState) {
+        let wasOffline = self.state == .offline
+        self.state = state
+        guard isViewLoaded else { return }
+        refreshOffline()
+        if wasOffline && state != .offline && (popover.isShown || debugWindow != nil) { reloadBoard() }
+    }
+
+    private func refreshOffline() {
+        let offline = state == .offline
+        offlinePanel.isHidden = !offline
+        webView.isHidden = offline
+        offlineLabel.stringValue = (server.lastError ?? "Serwer tablicy nie odpowiada.")
+            + "\n\nLog: \(ServerManager.logURL.path)"
+    }
+
+    private func reloadBoard() {
+        webView.load(URLRequest(url: ServerManager.compactURL, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
+
+    @objc private func restart() {
+        restartButton.isEnabled = false
+        Task {
+            await server.restart()
+            restartButton.isEnabled = true
+            onRestarted()
+            refreshOffline()
+            reloadBoard()
+        }
+    }
+
+    @objc private func openFullBoard() {
+        NSWorkspace.shared.open(ServerManager.boardURL)
+        popover.performClose(nil)
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    // MARK: links → default browser
+
+    /// `window.open(…, '_blank')` from a card click.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url { NSWorkspace.shared.open(url) }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        // targetFrame == nil is a new-window request: createWebViewWith handles it.
+        guard navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url,
+              !LinkPolicy.isBoard(url) else {
+            decisionHandler(.allow)
+            return
+        }
+        NSWorkspace.shared.open(url)
+        decisionHandler(.cancel)
+    }
+}

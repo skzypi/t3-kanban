@@ -1,0 +1,87 @@
+import AppKit
+import CoreText
+
+/// Board colours (public/style.css) and the Jost font for the native parts of the popover.
+@MainActor
+enum Theme {
+    static let bg = NSColor(srgbRed: 0x0d / 255, green: 0x0d / 255, blue: 0x0f / 255, alpha: 1)
+    static let line = NSColor(srgbRed: 0x2a / 255, green: 0x2a / 255, blue: 0x30 / 255, alpha: 1)
+    static let text = NSColor(srgbRed: 0xec / 255, green: 0xec / 255, blue: 0xf1 / 255, alpha: 1)
+    static let muted = NSColor(srgbRed: 0x8b / 255, green: 0x8b / 255, blue: 0x96 / 255, alpha: 1)
+    static let red = NSColor(srgbRed: 0xff / 255, green: 0x3b / 255, blue: 0x3b / 255, alpha: 1)
+
+    private static var registered = false
+
+    /// Registers the bundled Jost (Contents/Resources, or menubar/Resources under `swift run`).
+    static func registerFont() {
+        guard !registered else { return }
+        registered = true
+        let dev = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Resources/Jost.ttf").standardized
+        let url = Bundle.main.url(forResource: "Jost", withExtension: "ttf") ?? dev
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }
+
+    static func font(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        registerFont()
+        let descriptor = NSFontDescriptor(fontAttributes: [.family: "Jost", .traits: [NSFontDescriptor.TraitKey.weight: weight]])
+        if let font = NSFont(descriptor: descriptor, size: size), font.familyName == "Jost" { return font }
+        return NSFont.systemFont(ofSize: size, weight: weight)
+    }
+
+    /// Small uppercase, letter-spaced label text.
+    static func caps(_ string: String, size: CGFloat = 11, weight: NSFont.Weight = .medium, color: NSColor, kern: CGFloat = 1.2) -> NSAttributedString {
+        NSAttributedString(string: string.uppercased(), attributes: [.font: font(size, weight), .foregroundColor: color, .kern: kern])
+    }
+}
+
+/// Flat text button: muted caps, brightens on hover; optional red outline.
+@MainActor
+final class FlatButton: NSButton {
+    private let label: String
+    private let hoverColor: NSColor
+    private let outlined: Bool
+    private var hovering = false { didSet { refresh() } }
+
+    init(_ label: String, hoverColor: NSColor = Theme.text, outlined: Bool = false, target: AnyObject?, action: Selector) {
+        self.label = label
+        self.hoverColor = hoverColor
+        self.outlined = outlined
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        isBordered = false
+        wantsLayer = true
+        focusRingType = .none
+        if outlined {
+            layer?.borderWidth = 1
+            layer?.borderColor = Theme.red.cgColor
+        }
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var intrinsicContentSize: NSSize {
+        let s = attributedTitle.size()
+        return NSSize(width: ceil(s.width) + (outlined ? 32 : 12), height: outlined ? 32 : 26)
+    }
+
+    override var isEnabled: Bool { didSet { refresh() } }
+
+    private func refresh() {
+        let color = !isEnabled ? Theme.line : (hovering || outlined ? hoverColor : Theme.muted)
+        attributedTitle = Theme.caps(label, color: color)
+        layer?.backgroundColor = (outlined && hovering) ? Theme.red.withAlphaComponent(0.15).cgColor : nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}

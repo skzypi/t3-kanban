@@ -1,0 +1,87 @@
+# T3 Kanban
+
+A kanban board for your [T3 Code](https://t3.codes) sessions, with a macOS menu bar app.
+**[Polski niżej ↓](#polski)**
+
+- Menu bar icon: **red** number = sessions waiting for your answer, **yellow** = finished and waiting for your reaction, **!** = board server not running.
+- Click the icon: compact board with a project picker. Click a card to open the session in your browser.
+- Full board in the browser: <http://localhost:3780> (drag cards between columns to fix the automatic sorting).
+- The board opens by itself when T3 Code starts.
+- Read-only: T3's database is never modified. Everything stays on your Mac.
+
+## Install
+
+Requirements: macOS 14+, [Node.js 22 LTS or newer](https://nodejs.org), Xcode Command Line Tools (the installer offers them), T3 Code.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/skzypi/t3-kanban/main/install.sh | zsh
+```
+
+Run the same command again to update. The app starts at login (turn it off in System Settings → General → Login Items).
+
+If you use a menu bar manager (Bartender, Ice, Icey…), it may hide the new icon: drag it into the visible area.
+
+## Columns
+
+| Column | When |
+|---|---|
+| **To answer** | T3 waits for your approval/answer, or the agent's last message asks you something ("?", "let me know", "choose", "confirm"… and Polish equivalents) |
+| **W toku** (in progress) | the agent is working |
+| **To react** | the agent finished, nothing asked |
+| **To do** | sessions never run, or moved there by hand |
+| **Done** | sessions closed in T3 (last 7 days) |
+
+## Settings and files
+
+| What | Where |
+|---|---|
+| Settings | `~/Library/Application Support/T3 Kanban/config.json` — set `"openBoardOnT3Launch": false` to stop opening the board when T3 starts, then restart the app |
+| Your data (manual card moves) | `~/Library/Application Support/T3 Kanban/data/` |
+| Server log | `~/Library/Logs/T3 Kanban/server.log` |
+
+## Uninstall
+
+```sh
+zsh ~/Library/Application\ Support/T3\ Kanban/app/uninstall.sh        # keeps your data
+zsh ~/Library/Application\ Support/T3\ Kanban/app/uninstall.sh --all  # removes everything
+```
+
+## Development
+
+```sh
+npm test                       # board logic (Node 22, no dependencies)
+npm start                      # board server on http://localhost:3780
+cd menubar && swift test       # menu bar app logic
+cd menubar && ./install.sh     # build and install the app from this checkout
+T3K_CONFIG=<config.json> T3K_DEBUG_WINDOW=1 swift run   # popover content in a normal window
+```
+
+T3 Code's database layout is read in `src/t3data.js`; if the board breaks after a T3 update, look there.
+
+---
+
+## Polski
+
+Tablica kanban sesji [T3 Code](https://t3.codes) z aplikacją w pasku menu macOS.
+
+- Ikona w pasku: **czerwona** liczba = sesje czekające na Twoją odpowiedź, **żółta** = skończone, czekają na reakcję, **!** = serwer tablicy nie działa.
+- Klik w ikonę: kompaktowa tablica z wyborem projektu. Klik w kartę otwiera sesję w przeglądarce.
+- Pełna tablica: <http://localhost:3780> (przeciągaj karty, żeby poprawić automatyczne sortowanie).
+- Tablica otwiera się sama, gdy startuje T3 Code.
+- Tylko odczyt: baza T3 nie jest zmieniana. Wszystko zostaje na Twoim Macu.
+
+### Instalacja
+
+Wymagania: macOS 14+, [Node.js 22 LTS lub nowszy](https://nodejs.org), narzędzia Xcode Command Line Tools (instalator je zaproponuje), T3 Code.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/skzypi/t3-kanban/main/install.sh | zsh
+```
+
+Ta sama komenda aktualizuje aplikację. Aplikacja startuje przy logowaniu (wyłączysz w Ustawieniach systemowych → Ogólne → Elementy logowania). Jeśli menedżer paska menu (Bartender, Ice, Icey…) schowa ikonę, przeciągnij ją do widocznej części.
+
+Ustawienia, dane i log: patrz tabela „Settings and files” wyżej. Odinstalowanie: `zsh ~/Library/Application\ Support/T3\ Kanban/app/uninstall.sh` (dodaj `--all`, żeby usunąć też dane).
+
+## License
+
+MIT — see [LICENSE](LICENSE). Jost font: SIL Open Font License (`menubar/Resources/Jost-OFL.txt`).

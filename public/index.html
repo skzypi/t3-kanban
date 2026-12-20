@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T3 Kanban</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">T3 <span>Kanban</span></div>
+    <nav id="tabs" aria-label="Projekty"></nav>
+    <div id="picker" class="picker">
+      <button id="pickerBtn" type="button" aria-haspopup="listbox" aria-expanded="false"></button>
+      <div id="pickerList" role="listbox" hidden></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="showSnoozed"> pokaż odłożone</label>
+  </header>
+  <div id="banner" hidden></div>
+  <main id="board"></main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
