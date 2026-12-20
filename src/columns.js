@@ -1,4 +1,9 @@
 // Pure column logic: decides which kanban column a T3 session belongs to.
+// Statuses and phrases live in column-rules.json, shared with the menu bar app (Swift).
+import { readFileSync } from 'node:fs';
+
+const RULES = JSON.parse(readFileSync(new URL('./column-rules.json', import.meta.url), 'utf8'));
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const COLUMNS = [
   { id: 'todo', label: 'To do' },
@@ -8,8 +13,8 @@ export const COLUMNS = [
   { id: 'done', label: 'Done' },
 ];
 
-const ACTIVE = new Set(['queued', 'preparing', 'starting', 'running', 'waiting']);
-const FINISHED = new Set(['completed', 'failed', 'interrupted', 'cancelled', 'rolled_back']);
+const ACTIVE = new Set(RULES.activeRunStatuses);
+const FINISHED = new Set(RULES.finishedRunStatuses);
 
 export function endsWithQuestion(text) {
   if (typeof text !== 'string') return false;
@@ -18,9 +23,10 @@ export function endsWithQuestion(text) {
 }
 
 // Call-to-action phrases agents use when they wait for the user's reply (Polish, English).
-const CALL_TO_ACTION = /\b(odpisz|napisz|wpisz|odpowiedz|wybierz|zdecyduj|potwierdź|daj znać|wklej|zatwierdź)|\?/iu;
-const CALL_TO_ACTION_EN = /\b(reply|let me know|confirm|pick|choose|decide|approve|paste|which one|which option)\b/i;
-const TAIL_CHARS = 400;
+// Note: JS \b is ASCII-only, so "żpotwierdź" matches; the Swift port reproduces this on purpose.
+const CALL_TO_ACTION = new RegExp(`\\b(?:${RULES.replyPhrasesPl.map(escape).join('|')})|\\?`, 'iu');
+const CALL_TO_ACTION_EN = new RegExp(`\\b(?:${RULES.replyPhrasesEn.map(escape).join('|')})\\b`, 'i');
+const TAIL_CHARS = RULES.tailChars;
 
 export function asksForReply(text) {
   if (typeof text !== 'string') return false;

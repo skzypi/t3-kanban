@@ -1,0 +1,34 @@
+{
+  "autoColumn": [
+    { "name": "settled wins", "input": { "settled": true, "pendingRequest": true, "runStatus": "running", "text": "Czy?" }, "expected": "done" },
+    { "name": "pending request", "input": { "settled": false, "pendingRequest": true, "runStatus": "running", "text": null }, "expected": "answer" },
+    { "name": "running", "input": { "settled": false, "pendingRequest": false, "runStatus": "running", "text": "Czy?" }, "expected": "progress" },
+    { "name": "waiting is active", "input": { "settled": false, "pendingRequest": false, "runStatus": "waiting", "text": null }, "expected": "progress" },
+    { "name": "plain statement", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Gotowe." }, "expected": "react" },
+    { "name": "question with markdown tail", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Który wariant wybierasz?**" }, "expected": "answer" },
+    { "name": "question, nbsp and closing quote", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Zrobione.\u00a0„Dalej?”\u00a0" }, "expected": "answer" },
+    { "name": "upper-case Polish with diacritic", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Proszę, POTWIERDŹ wariant." }, "expected": "answer" },
+    { "name": "daj znać", "input": { "settled": false, "pendingRequest": false, "runStatus": "failed", "text": "Daj znać, czy działa." }, "expected": "answer" },
+    { "name": "JS boundary after Polish letter", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "żpotwierdź" }, "expected": "answer" },
+    { "name": "no boundary after ASCII letter", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "zpotwierdź" }, "expected": "react" },
+    { "name": "Polish prefix match without trailing boundary", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Wybierzcie sami." }, "expected": "answer" },
+    { "name": "potwierdzam is not potwierdź", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Potwierdzam w logach." }, "expected": "react" },
+    { "name": "let me know", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Let me know." }, "expected": "answer" },
+    { "name": "English needs leading boundary", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "I will reconfirm it." }, "expected": "react" },
+    { "name": "English needs trailing boundary", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "All confirmed." }, "expected": "react" },
+    { "name": "English trailing boundary before Polish letter", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "pickż" }, "expected": "answer" },
+    { "name": "question mark in the middle of the tail", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "text": "Wolisz A? Zostawiam A." }, "expected": "answer" },
+    { "name": "question mark before the 400-char tail", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "textParts": [["?", 1], ["x", 400], [".", 1]] }, "expected": "react" },
+    { "name": "tail counted in UTF-16 units", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "textParts": [["?", 1], ["😀", 200], [".", 1]] }, "expected": "react" },
+    { "name": "question mark just inside the tail", "input": { "settled": false, "pendingRequest": false, "runStatus": "completed", "textParts": [["?", 1], ["x", 398], [".", 1]] }, "expected": "answer" },
+    { "name": "finished without text", "input": { "settled": false, "pendingRequest": false, "runStatus": "interrupted", "text": null }, "expected": "react" },
+    { "name": "never run", "input": { "settled": false, "pendingRequest": false, "runStatus": null, "text": "Czy?" }, "expected": "todo" },
+    { "name": "unknown status", "input": { "settled": false, "pendingRequest": false, "runStatus": "weird", "text": "Czy?" }, "expected": "todo" }
+  ],
+  "applyOverride": [
+    { "name": "move holds while auto unchanged", "auto": "react", "override": { "column": "answer", "autoColumnAtMove": "react" }, "expected": "answer" },
+    { "name": "new T3 state wins", "auto": "progress", "override": { "column": "answer", "autoColumnAtMove": "react" }, "expected": "progress" },
+    { "name": "unknown column ignored", "auto": "react", "override": { "column": "nope", "autoColumnAtMove": "react" }, "expected": "react" },
+    { "name": "no override", "auto": "todo", "override": null, "expected": "todo" }
+  ]
+}

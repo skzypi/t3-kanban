@@ -1,0 +1,7 @@
+{
+  "activeRunStatuses": ["queued", "preparing", "starting", "running", "waiting"],
+  "finishedRunStatuses": ["completed", "failed", "interrupted", "cancelled", "rolled_back"],
+  "replyPhrasesPl": ["odpisz", "napisz", "wpisz", "odpowiedz", "wybierz", "zdecyduj", "potwierdź", "daj znać", "wklej", "zatwierdź"],
+  "replyPhrasesEn": ["reply", "let me know", "confirm", "pick", "choose", "decide", "approve", "paste", "which one", "which option"],
+  "tailChars": 400
+}

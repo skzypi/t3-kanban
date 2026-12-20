@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { autoColumn, endsWithQuestion, applyOverride } from '../src/columns.js';
 
@@ -59,4 +60,18 @@ test('english call-to-action -> answer', async () => {
   }
   assert.equal(asksForReply('Done. All tests pass.'), false);
   assert.equal(asksForReply('I replaced the picker.'), false);
+});
+
+// Shared with menubar/Tests (swift test): both implementations must give the same answers.
+const cases = JSON.parse(readFileSync(new URL('./fixtures/columns-cases.json', import.meta.url), 'utf8'));
+const caseText = (input) => input.textParts ? input.textParts.map(([unit, n]) => unit.repeat(n)).join('') : input.text;
+
+test('shared fixture: autoColumn', () => {
+  for (const c of cases.autoColumn) {
+    const { settled, pendingRequest, runStatus } = c.input;
+    assert.equal(autoColumn({ settled, pendingRequest, runStatus, lastAssistantText: caseText(c.input) }), c.expected, c.name);
+  }
+});
+test('shared fixture: applyOverride', () => {
+  for (const c of cases.applyOverride) assert.equal(applyOverride(c.auto, c.override).column, c.expected, c.name);
 });
