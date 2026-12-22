@@ -318,6 +318,8 @@ final class ChoiceRow<Value: Equatable>: NSStackView {
 /// Option text in a `ChoiceRow`.
 @MainActor
 final class ChoiceButton: NSButton {
+    override class var cellClass: AnyClass? { get { PlainTitleCell.self } set {} }
+
     private let label: String
     private let underline = CALayer()
     var isChosen = false { didSet { refresh() } }

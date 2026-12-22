@@ -37,9 +37,20 @@ enum Theme {
     }
 }
 
+/// AppKit dims a disabled button's title once more, on top of `Theme.disabled`; draw it as given instead.
+final class PlainTitleCell: NSButtonCell {
+    override func drawTitle(_ title: NSAttributedString, withFrame frame: NSRect, in controlView: NSView) -> NSRect {
+        guard !isEnabled else { return super.drawTitle(title, withFrame: frame, in: controlView) }
+        attributedTitle.draw(in: frame) // `title` arrives already dimmed
+        return frame
+    }
+}
+
 /// Flat text button: muted caps (or `restColor`), brightens on hover; optional red outline.
 @MainActor
 final class FlatButton: NSButton {
+    override class var cellClass: AnyClass? { get { PlainTitleCell.self } set {} }
+
     private let label: String
     private let hoverColor: NSColor
     private let restColor: NSColor
