@@ -16,22 +16,26 @@ export const COLUMNS = [
 const ACTIVE = new Set(RULES.activeRunStatuses);
 const FINISHED = new Set(RULES.finishedRunStatuses);
 
-export function endsWithQuestion(text) {
-  if (typeof text !== 'string') return false;
-  const trimmed = text.replace(/[\s*_`)\]"'”»]+$/u, '');
-  return trimmed.endsWith('?');
-}
+// Does the end of the agent's last message ask the user for something? Any match counts:
+// askWords as whole words anywhere, askClauseStart only where an order can start ("Pick one", "please confirm",
+// not "I can confirm"), askPatterns as they are. The Swift port builds the same expressions.
+const NOT_IN_WORD = ['(?<![\\p{L}\\p{N}_])', '(?![\\p{L}\\p{N}_])'];
+const CLAUSE_START = '(?:^[\\s>*_#\\-\\d.)`"„“]*|[.!?:;,…–—)][\\s*_`"„“]+|(?<![\\p{L}\\p{N}_])(?:please|then) [*_`]*)';
+const alt = (words) => words.map(escape).join('|');
+const ASKS = [
+  `${NOT_IN_WORD[0]}(?:${alt(RULES.askWords)})${NOT_IN_WORD[1]}`,
+  `${CLAUSE_START}(?:${alt(RULES.askClauseStart)})${NOT_IN_WORD[1]}`,
+  ...RULES.askPatterns,
+].map((source) => new RegExp(source, 'imu'));
 
-// Call-to-action phrases agents use when they wait for the user's reply (Polish, English).
-// Note: JS \b is ASCII-only, so "żpotwierdź" matches; the Swift port reproduces this on purpose.
-const CALL_TO_ACTION = new RegExp(`\\b(?:${RULES.replyPhrasesPl.map(escape).join('|')})|\\?`, 'iu');
-const CALL_TO_ACTION_EN = new RegExp(`\\b(?:${RULES.replyPhrasesEn.map(escape).join('|')})\\b`, 'i');
-const TAIL_CHARS = RULES.tailChars;
+// Links and code blocks are not prose: their "?" and words must not count, nor use up the tail.
+const NOT_PROSE = [[/```[\s\S]*?```/g, ''], [/\]\([^)\n]{0,2000}\)/g, ']'], [/https?:\/\/\S*[^\s?.,;:!)]/g, '']];
 
 export function asksForReply(text) {
   if (typeof text !== 'string') return false;
-  const tail = text.slice(-TAIL_CHARS);
-  return endsWithQuestion(text) || CALL_TO_ACTION.test(tail) || CALL_TO_ACTION_EN.test(tail);
+  const prose = NOT_PROSE.reduce((s, [re, to]) => s.replace(re, to), text);
+  const tail = prose.slice(-RULES.tailChars);
+  return ASKS.some((re) => re.test(tail));
 }
 
 export function autoColumn({ settled, pendingRequest, runStatus, lastAssistantText }) {
@@ -42,9 +46,17 @@ export function autoColumn({ settled, pendingRequest, runStatus, lastAssistantTe
   return 'todo';
 }
 
-export function applyOverride(auto, ov) {
-  if (ov && ov.autoColumnAtMove === auto && COLUMNS.some((c) => c.id === ov.column)) {
-    return { column: ov.column, overridden: ov.column !== auto };
-  }
+// How the last run ended, when it did not succeed: 'failed', 'interrupted' (also cancelled) or null.
+export function runProblem({ settled, runStatus }) {
+  if (settled) return null;
+  if (runStatus === 'failed') return 'failed';
+  return runStatus === 'interrupted' || runStatus === 'cancelled' ? 'interrupted' : null;
+}
+
+// A manual move lasts for one round of the session: until the automatic column changes, or a new run
+// or a new T3 request starts. Moves saved by older versions have no round and follow the column only.
+export function applyOverride(auto, ov, round) {
+  const valid = ov && ov.autoColumnAtMove === auto && (ov.round === undefined || ov.round === round);
+  if (valid && COLUMNS.some((c) => c.id === ov.column)) return { column: ov.column, overridden: ov.column !== auto };
   return { column: auto, overridden: false };
 }

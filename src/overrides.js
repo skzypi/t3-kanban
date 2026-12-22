@@ -26,10 +26,10 @@ export function createOverrideStore(filePath) {
   };
   return {
     get: read,
-    set(threadId, column, autoColumnAtMove) {
+    set(threadId, column, autoColumnAtMove, round) {
       if (column === autoColumnAtMove) return this.remove(threadId);
       const data = read();
-      data[threadId] = { column, autoColumnAtMove, at: Date.now() };
+      data[threadId] = { column, autoColumnAtMove, round, at: Date.now() };
       write(data);
     },
     // Drops overrides of sessions that are NOT in liveIds AND were last set more than maxAgeMs ago.

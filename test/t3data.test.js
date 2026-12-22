@@ -87,8 +87,8 @@ test('readThreads matches the shared fixture', () => {
   db.close();
   const expected = JSON.parse(readFileSync(new URL('./fixtures/t3-fixture.expected.json', import.meta.url), 'utf8'));
   const got = readThreads(path, Date.parse(expected.now))
-    .map(({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText }) =>
-      ({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText }))
+    .map(({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText, round }) =>
+      ({ id, projectId, projectName, settled, snoozed, pendingRequest, runStatus, lastAssistantText, round }))
     .sort((x, y) => (x.id < y.id ? -1 : 1));
   assert.deepEqual(got, expected.threads);
 });

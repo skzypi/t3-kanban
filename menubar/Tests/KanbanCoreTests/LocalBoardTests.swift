@@ -29,10 +29,10 @@ final class LocalBoardTests: XCTestCase {
     }
 
     func testLoadMovesReadsNodeFormat() throws {
-        try #"{"a":{"column":"answer","autoColumnAtMove":"react","at":1700000000000},"old":{"column":"done","autoColumnAtMove":"todo"}}"#
+        try #"{"a":{"column":"answer","autoColumnAtMove":"react","round":"3:","at":1700000000000},"old":{"column":"done","autoColumnAtMove":"todo"}}"#
             .write(to: movesURL, atomically: true, encoding: .utf8)
         XCTAssertEqual(LocalBoard.loadMoves(from: movesURL), [
-            "a": ManualMove(column: "answer", autoColumnAtMove: "react"),
+            "a": ManualMove(column: "answer", autoColumnAtMove: "react", round: "3:"),
             "old": ManualMove(column: "done", autoColumnAtMove: "todo"),
         ])
     }
@@ -56,6 +56,10 @@ final class LocalBoardTests: XCTestCase {
         try #"{"woke":{"column":"answer","autoColumnAtMove":"react","at":1}}"#.write(to: movesURL, atomically: true, encoding: .utf8)
         XCTAssertEqual(LocalBoard.read(repoPath: repo, dbPath: db, movesURL: movesURL, now: RepoFixtures.fixtureNow),
                        .success(BoardCounts(answer: 3, react: 1)))
+        // The same move made in an earlier round no longer applies.
+        try #"{"woke":{"column":"answer","autoColumnAtMove":"react","round":"0:","at":1}}"#.write(to: movesURL, atomically: true, encoding: .utf8)
+        XCTAssertEqual(LocalBoard.read(repoPath: repo, dbPath: db, movesURL: movesURL, now: RepoFixtures.fixtureNow),
+                       .success(BoardCounts(answer: 2, react: 2)))
     }
 
     func testReadExplainsProblemsInPolish() throws {

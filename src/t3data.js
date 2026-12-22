@@ -27,6 +27,7 @@ export function readThreads(dbPath, now = Date.now()) {
         snoozed: row.snoozedUntil != null && Date.parse(row.snoozedUntil) > now,
         pendingRequest: row.pendingRequest === 1,
         runStatus: row.runStatus ?? null,
+        round: row.round,
         lastAssistantText: typeof row.lastAssistantText === 'string' ? row.lastAssistantText : null,
       }];
     });

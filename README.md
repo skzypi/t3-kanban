@@ -39,9 +39,11 @@ Turn on **Tablica z telefonu (przez T3)** in ⚙. The board server then never go
 |---|---|
 | **To answer** | T3 waits for your approval/answer, or the agent's last message asks you something ("?", "let me know", "choose", "confirm"… and Polish equivalents) |
 | **W toku** (in progress) | the agent is working |
-| **To react** | the agent finished, nothing asked |
+| **To react** | the agent finished, nothing asked; a failed or interrupted run has a tag on its card ("błąd", "przerwana") |
 | **To do** | sessions never run, or moved there by hand |
 | **Done** | sessions closed in T3 (last 7 days) |
+
+Dragging a card fixes one round: when the agent starts working again, the session goes back to automatic sorting.
 
 ## Settings and files
 

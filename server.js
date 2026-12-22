@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, applyOverride, autoColumn } from './src/columns.js';
+import { COLUMNS, applyOverride, autoColumn, runProblem } from './src/columns.js';
 import { isAllowedRequest } from './src/guard.js';
 import { createIdleExit } from './src/idle.js';
 import { createOverrideStore } from './src/overrides.js';
@@ -18,7 +18,9 @@ const DB = join(USERDATA, 'statev2.sqlite');
 // Per-user data lives outside the code (the menu bar app passes ~/Library/Application Support/T3 Kanban/data).
 const DATA_DIR = process.env.T3K_DATA_DIR || join(ROOT, 'data');
 const overrides = createOverrideStore(join(DATA_DIR, 'overrides.json'));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
+// The app's font, served from here so that the board loads nothing from the network.
+const FONT = join(ROOT, 'menubar', 'Resources', 'Jost.ttf');
 
 function buildCards() {
   const threads = readThreads(DB);
@@ -27,8 +29,8 @@ function buildCards() {
   const ovs = overrides.get();
   return threads.map((t) => {
     const auto = autoColumn(t);
-    const { column, overridden } = applyOverride(auto, ovs[t.id]);
-    return { id: t.id, projectId: t.projectId, projectName: t.projectName, title: t.title, updatedAt: t.updatedAt, model: t.model, column, auto, overridden, snoozed: t.snoozed };
+    const { column, overridden } = applyOverride(auto, ovs[t.id], t.round);
+    return { id: t.id, projectId: t.projectId, projectName: t.projectName, title: t.title, updatedAt: t.updatedAt, model: t.model, column, auto, overridden, problem: runProblem(t), round: t.round, snoozed: t.snoozed };
   });
 }
 
@@ -74,14 +76,14 @@ const server = createServer(async (req, res) => {
       const { threadId, column } = await readJson(req);
       const card = buildCards().find((c) => c.id === threadId);
       if (!card || !COLUMNS.some((c) => c.id === column)) return send(res, 400, { error: 'unknown thread or column' });
-      overrides.set(threadId, column, card.auto);
+      overrides.set(threadId, column, card.auto, card.round);
       res.writeHead(204).end();
       return;
     }
     if (req.method === 'GET') {
       const rel = normalize(url.pathname === '/' ? '/index.html' : url.pathname).replace(/^([/\\])+/, '');
-      const file = join(PUBLIC, rel);
-      if (!file.startsWith(PUBLIC + sep)) return send(res, 403, { error: 'forbidden' });
+      const file = rel === 'jost.ttf' ? FONT : join(PUBLIC, rel);
+      if (file !== FONT && !file.startsWith(PUBLIC + sep)) return send(res, 403, { error: 'forbidden' });
       const body = await readFile(file).catch(() => null);
       if (!body) return send(res, 404, { error: 'not found' });
       return send(res, 200, body, MIME[extname(file)] || 'application/octet-stream');

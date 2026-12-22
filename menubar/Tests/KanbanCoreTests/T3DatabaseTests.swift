@@ -80,7 +80,8 @@ final class T3DatabaseTests: XCTestCase {
         let want = (expected["threads"] as! [[String: Any]]).map {
             T3Thread(id: $0["id"] as! String, projectId: $0["projectId"] as! String, projectName: $0["projectName"] as! String,
                      settled: $0["settled"] as! Bool, snoozed: $0["snoozed"] as! Bool, pendingRequest: $0["pendingRequest"] as! Bool,
-                     runStatus: $0["runStatus"] as? String, lastAssistantText: $0["lastAssistantText"] as? String)
+                     runStatus: $0["runStatus"] as? String, lastAssistantText: $0["lastAssistantText"] as? String,
+                     round: $0["round"] as? String)
         }
         XCTAssertEqual(got, want)
     }

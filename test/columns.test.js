@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { autoColumn, endsWithQuestion, applyOverride } from '../src/columns.js';
+import { autoColumn, applyOverride, runProblem } from '../src/columns.js';
 
 const base = { settled: false, pendingRequest: false, runStatus: null, lastAssistantText: null };
 
@@ -29,11 +29,20 @@ test('no run -> todo', () => {
 test('completed with null text -> react', () => {
   assert.equal(autoColumn({ ...base, runStatus: 'completed' }), 'react');
 });
-test('endsWithQuestion trims markdown', () => {
-  assert.equal(endsWithQuestion('Co dalej? `'), true);
-  assert.equal(endsWithQuestion('(czy tak?)\n'), true);
-  assert.equal(endsWithQuestion('Nie.'), false);
-  assert.equal(endsWithQuestion(null), false);
+test('question at the end, markdown around it', async () => {
+  const { asksForReply } = await import('../src/columns.js');
+  assert.equal(asksForReply('Co dalej? `'), true);
+  assert.equal(asksForReply('(czy tak?)\n'), true);
+  assert.equal(asksForReply('Nie.'), false);
+  assert.equal(asksForReply(null), false);
+});
+test('runProblem: only finished runs that did not succeed', () => {
+  const p = (runStatus, extra) => runProblem({ ...base, runStatus, ...extra });
+  assert.equal(p('failed'), 'failed');
+  assert.equal(p('interrupted'), 'interrupted');
+  assert.equal(p('cancelled'), 'interrupted');
+  for (const s of ['completed', 'rolled_back', 'running', null]) assert.equal(p(s), null, String(s));
+  assert.equal(p('failed', { settled: true }), null);
 });
 test('override holds while auto column unchanged', () => {
   assert.deepEqual(applyOverride('react', { column: 'todo', autoColumnAtMove: 'react' }), { column: 'todo', overridden: true });
@@ -73,5 +82,5 @@ test('shared fixture: autoColumn', () => {
   }
 });
 test('shared fixture: applyOverride', () => {
-  for (const c of cases.applyOverride) assert.equal(applyOverride(c.auto, c.override).column, c.expected, c.name);
+  for (const c of cases.applyOverride) assert.equal(applyOverride(c.auto, c.override, c.round).column, c.expected, c.name);
 });

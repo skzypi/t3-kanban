@@ -5,6 +5,7 @@ import { compactSections, projectOptions, resolveProject } from './compact-model
 const COMPACT = new URLSearchParams(location.search).get('view') === 'compact';
 const PROJECT_KEY = 't3k.compactProject';
 const POLL_MS = 5000;
+const NOTICE_MS = 8000;
 const COLORS = { todo: 'var(--todo)', answer: 'var(--answer)', progress: 'var(--progress)', react: 'var(--react)', done: 'var(--done)' };
 const state = { board: null, project: null, showSnoozed: false, doneOpen: false, dragging: null };
 
@@ -57,6 +58,7 @@ function renderCard(c) {
   if (!state.project) meta.append(el('span', 'proj', c.projectName));
   meta.append(el('span', '', ago(c.updatedAt)));
   if (c.model && !COMPACT) meta.append(el('span', '', c.model.replace(/^claude-/, '')));
+  if (c.problem) meta.append(el('span', `problem ${c.problem}`, c.problem === 'failed' ? 'błąd' : 'przerwana'));
   if (c.overridden) meta.append(el('span', 'manual', 'ręcznie'));
   if (c.snoozed) meta.append(el('span', '', 'odłożone'));
   card.append(meta);
@@ -75,7 +77,7 @@ async function moveCard(id, column) {
   try {
     const res = await fetch('/api/override', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ threadId: id, column }) });
     if (!res.ok) throw new Error((await res.json()).error);
-  } catch (err) { showBanner(`Nie zapisano przeniesienia: ${err.message}`); }
+  } catch (err) { showNotice(`Nie zapisano przeniesienia, karta wraca na miejsce (${err instanceof TypeError ? 'tablica śpi' : err.message}).`); }
   refresh();
 }
 
@@ -172,6 +174,16 @@ function render() {
 }
 
 function showBanner(msg) { const b = $('#banner'); b.textContent = msg; b.hidden = !msg; }
+
+// A one-off message. Separate from the banner, which every refresh clears.
+let noticeTimer;
+function showNotice(msg) {
+  const n = $('#notice');
+  n.textContent = msg;
+  n.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { n.hidden = true; }, NOTICE_MS);
+}
 
 async function refresh() {
   if (state.dragging || document.hidden) return;

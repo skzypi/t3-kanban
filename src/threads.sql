@@ -17,6 +17,11 @@ SELECT
      WHERE r.thread_id = t.thread_id ORDER BY r.ordinal DESC LIMIT 1) AS runStatus,
   EXISTS (SELECT 1 FROM orchestration_v2_projection_runtime_requests q
      WHERE q.thread_id = t.thread_id AND q.status = 'pending') AS pendingRequest,
+  -- Changes with every new run and every new open request; a manual move is valid for one round.
+  COALESCE((SELECT MAX(r.ordinal) FROM orchestration_v2_projection_runs r WHERE r.thread_id = t.thread_id), 0) || ':' ||
+    COALESCE((SELECT q.runtime_request_id FROM orchestration_v2_projection_runtime_requests q
+     WHERE q.thread_id = t.thread_id AND q.status = 'pending'
+     ORDER BY q.created_at DESC, q.runtime_request_id LIMIT 1), '') AS round,
   (SELECT CASE WHEN json_valid(m.payload_json) THEN json_extract(m.payload_json, '$.text') END
      FROM orchestration_v2_projection_messages m
      WHERE m.thread_id = t.thread_id AND m.role = 'assistant' AND m.streaming = 0

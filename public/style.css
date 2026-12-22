@@ -1,3 +1,4 @@
+@font-face { font-family: Jost; src: url('/jost.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 :root {
   --bg: #0d0d0f; --panel: #151518; --card: #1c1c20; --card-hover: #24242a;
   --line: #2a2a30; --text: #ececf1; --muted: #8b8b96;
@@ -15,7 +16,7 @@ nav button.active { color: var(--text); border-bottom-color: var(--answer); }
 .badge { font-size: 11px; padding: 0 5px; min-width: 16px; text-align: center; color: #000; font-weight: 600; }
 .badge.answer { background: var(--answer); } .badge.react { background: var(--react); }
 .toggle { color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
-#banner { background: #3a1010; color: #ffb4b4; padding: 8px 20px; font-size: 13px; }
+#banner, #notice { background: #3a1010; color: #ffb4b4; padding: 8px 20px; font-size: 13px; }
 main { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)) auto; gap: 12px; padding: 16px 20px; align-items: start; }
 .col { background: var(--panel); border-top: 2px solid var(--c); min-height: 120px; display: flex; flex-direction: column; }
 .col.drop { outline: 1px dashed var(--c); }
@@ -37,6 +38,8 @@ main { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)) auto;
 .card .meta { display: flex; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
 .card .proj { color: var(--text); opacity: .75; }
 .card .manual { color: var(--react); }
+.card .problem { color: var(--muted); border: 1px solid currentColor; padding: 0 5px; font-weight: 600; }
+.card .problem.failed { color: #ff7a7a; }
 .card.snoozed { opacity: .55; }
 .empty { color: var(--muted); font-size: 12px; padding: 4px 4px 8px; }
 

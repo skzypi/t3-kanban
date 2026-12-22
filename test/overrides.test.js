@@ -18,6 +18,11 @@ test('set persists across instances', () => {
   assert.equal(t1.autoColumnAtMove, 'react');
   assert.equal(typeof t1.at, 'number');
 });
+test('set stores the round of the move', () => {
+  const f = tmp();
+  createOverrideStore(f).set('t1', 'done', 'react', '3:');
+  assert.equal(createOverrideStore(f).get().t1.round, '3:');
+});
 test('corrupt file gives empty object', () => {
   const f = tmp();
   createOverrideStore(f).set('t1', 'todo', 'react');

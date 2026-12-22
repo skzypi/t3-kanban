@@ -29,8 +29,8 @@ final class ColumnRulesTests: XCTestCase {
 
     func testSharedApplyOverrideCases() throws {
         for c in try XCTUnwrap(cases()["applyOverride"]) {
-            let move = (c["override"] as? [String: String]).map { ManualMove(column: $0["column"]!, autoColumnAtMove: $0["autoColumnAtMove"]!) }
-            XCTAssertEqual(ColumnRules.applyOverride(auto: c["auto"] as! String, move: move), c["expected"] as? String, c["name"] as! String)
+            let move = (c["override"] as? [String: String]).map { ManualMove(column: $0["column"]!, autoColumnAtMove: $0["autoColumnAtMove"]!, round: $0["round"]) }
+            XCTAssertEqual(ColumnRules.applyOverride(auto: c["auto"] as! String, move: move, round: c["round"] as? String), c["expected"] as? String, c["name"] as! String)
         }
     }
 }

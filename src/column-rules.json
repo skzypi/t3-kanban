@@ -3,5 +3,16 @@
   "finishedRunStatuses": ["completed", "failed", "interrupted", "cancelled", "rolled_back"],
   "replyPhrasesPl": ["odpisz", "napisz", "wpisz", "odpowiedz", "wybierz", "zdecyduj", "potwierdź", "daj znać", "wklej", "zatwierdź"],
   "replyPhrasesEn": ["reply", "let me know", "confirm", "pick", "choose", "decide", "approve", "paste", "which one", "which option"],
+  "askWords": ["odpisz", "napisz", "wpisz", "odpowiedz", "wybierz", "zdecyduj", "potwierdź", "wklej", "zatwierdź", "powiedz mi", "daj znać", "daj mi znać", "twoja kolej", "decyzja należy do ciebie", "let me know", "tell me", "your call", "up to you"],
+  "askClauseStart": ["reply", "answer", "respond", "confirm", "pick", "choose", "decide", "approve", "paste", "which one", "which option"],
+  "askPatterns": [
+    "^(?![^\\S\\n]*#)[^\\n]*\\?[*_`)\\]\"'”»!?.…]*[^\\S\\n]*$",
+    "(?:^|[.!?…]\\s+)(?!(?:dlaczego|czemu|why)(?![\\p{L}]))(?:[^\\n?.!…]|[.!…](?!\\s))*\\?[*_`)\\]\"'”»!?.…]*(?:\\s+(?:[^\\n?.!…]|[.!…](?![*_`)\\]\"'”»!?.…]*(?:\\s|(?![\\s\\S]))))*[.!…]?[*_`)\\]\"'”»!?.…]*){0,2}\\s*(?![\\s\\S])",
+    "(?<![\\p{L}\\p{N}_])czekam (?:\\p{L}+ )?na (?:twoj|twój|decyzj|odpowied|akcept|zgod|potwierdz)",
+    "(?<![\\p{L}\\p{N}_])waiting (?:for|on) your(?![\\p{L}\\p{N}_])",
+    "(?:^|[.!:]\\s)[\\s>*_\\-]*(?:któr|jak)\\p{L}*(?![\\p{L}])[^\\n.]* czy ",
+    "(?<![\\p{L}\\p{N}_])(?:odpowiedź[^\\n:]{0,40}|do wklejenia):[\\s*`„\"]*(?:\\p{L}{1,3}\\d|\\d+ ?\\p{L}?:|\\d+ ?[a-d](?![\\p{L}\\p{N}]))",
+    "(?<![\\p{L}\\p{N}_])decyzj\\p{L}*,? (?:\\p{L}+ )?czeka|(?<![\\p{L}\\p{N}_])czeka\\p{L}* (?:\\p{L}+ )?decyzj"
+  ],
   "tailChars": 400
 }

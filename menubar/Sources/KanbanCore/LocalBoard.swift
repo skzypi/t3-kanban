@@ -25,14 +25,14 @@ public enum LocalBoard {
         return object.compactMapValues { value in
             guard let entry = value as? [String: Any], let column = entry["column"] as? String,
                   let auto = entry["autoColumnAtMove"] as? String else { return nil }
-            return ManualMove(column: column, autoColumnAtMove: auto)
+            return ManualMove(column: column, autoColumnAtMove: auto, round: entry["round"] as? String)
         }
     }
 
     public static func counts(threads: [T3Thread], rules: ColumnRules, moves: [String: ManualMove]) -> BoardCounts {
         var answer = 0, react = 0
         for t in threads where !t.snoozed {
-            switch ColumnRules.applyOverride(auto: rules.autoColumn(t.state), move: moves[t.id]) {
+            switch ColumnRules.applyOverride(auto: rules.autoColumn(t.state), move: moves[t.id], round: t.round) {
             case "answer": answer += 1
             case "react": react += 1
             default: break

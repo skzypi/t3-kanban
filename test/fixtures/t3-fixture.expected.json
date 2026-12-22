@@ -9,7 +9,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": "completed",
-      "lastAssistantText": "Nowe."
+      "lastAssistantText": "Nowe.",
+      "round": "2:"
     },
     {
       "id": "baddate",
@@ -19,7 +20,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": null,
-      "lastAssistantText": null
+      "lastAssistantText": null,
+      "round": "0:"
     },
     {
       "id": "forced",
@@ -29,7 +31,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": null,
-      "lastAssistantText": null
+      "lastAssistantText": null,
+      "round": "0:"
     },
     {
       "id": "orphan",
@@ -39,7 +42,8 @@
       "snoozed": false,
       "pendingRequest": true,
       "runStatus": null,
-      "lastAssistantText": null
+      "lastAssistantText": null,
+      "round": "0:q1"
     },
     {
       "id": "pl",
@@ -49,7 +53,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": "failed",
-      "lastAssistantText": "Nie wyszło, potwierdź dostęp."
+      "lastAssistantText": "Nie wyszło, potwierdź dostęp.",
+      "round": "1:"
     },
     {
       "id": "reopened",
@@ -59,7 +64,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": "running",
-      "lastAssistantText": null
+      "lastAssistantText": null,
+      "round": "1:"
     },
     {
       "id": "settled",
@@ -69,7 +75,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": null,
-      "lastAssistantText": null
+      "lastAssistantText": null,
+      "round": "0:"
     },
     {
       "id": "snoozed",
@@ -79,7 +86,8 @@
       "snoozed": true,
       "pendingRequest": false,
       "runStatus": "completed",
-      "lastAssistantText": "Który?"
+      "lastAssistantText": "Który?",
+      "round": "1:"
     },
     {
       "id": "woke",
@@ -89,7 +97,8 @@
       "snoozed": false,
       "pendingRequest": false,
       "runStatus": "completed",
-      "lastAssistantText": "Gotowe."
+      "lastAssistantText": "Gotowe.",
+      "round": "1:"
     }
   ]
 }

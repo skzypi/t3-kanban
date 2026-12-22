@@ -19,10 +19,13 @@ public struct ThreadState: Equatable, Sendable {
 public struct ManualMove: Codable, Equatable, Sendable {
     public let column: String
     public let autoColumnAtMove: String
+    /// Round of the session at the move; nil in moves saved by older versions.
+    public let round: String?
 
-    public init(column: String, autoColumnAtMove: String) {
+    public init(column: String, autoColumnAtMove: String, round: String? = nil) {
         self.column = column
         self.autoColumnAtMove = autoColumnAtMove
+        self.round = round
     }
 }
 
@@ -34,21 +37,22 @@ public struct ColumnRules: Sendable {
     private struct File: Decodable {
         let activeRunStatuses: [String]
         let finishedRunStatuses: [String]
-        let replyPhrasesPl: [String]
-        let replyPhrasesEn: [String]
+        let askWords: [String]
+        let askClauseStart: [String]
+        let askPatterns: [String]
         let tailChars: Int
     }
 
     let active: Set<String>
     let finished: Set<String>
     let tailChars: Int
-    let callToAction: NSRegularExpression
-    let callToActionEn: NSRegularExpression
-    let trailingNoise: NSRegularExpression
+    let asks: [NSRegularExpression]
+    let notProse: [(NSRegularExpression, String)]
 
-    /// JS `\b` is ASCII-only (ICU's is Unicode): emulate it so "żpotwierdź" matches as in Node.
-    private static let notWordBefore = "(?<![A-Za-z0-9_])"
-    private static let notWordAfter = "(?![A-Za-z0-9_])"
+    // The same expressions as in `src/columns.js`.
+    private static let notWordBefore = #"(?<![\p{L}\p{N}_])"#
+    private static let notWordAfter = #"(?![\p{L}\p{N}_])"#
+    private static let clauseStart = #"(?:^[\s>*_#\-\d.)`"„“]*|[.!?:;,…–—)][\s*_`"„“]+|(?<![\p{L}\p{N}_])(?:please|then) [*_`]*)"#
 
     public static func load(from url: URL) throws -> ColumnRules {
         try ColumnRules(data: Data(contentsOf: url))
@@ -60,26 +64,21 @@ public struct ColumnRules: Sendable {
         active = Set(f.activeRunStatuses)
         finished = Set(f.finishedRunStatuses)
         tailChars = f.tailChars
-        callToAction = try NSRegularExpression(pattern: "\(Self.notWordBefore)(?:\(alt(f.replyPhrasesPl)))|\\?", options: .caseInsensitive)
-        callToActionEn = try NSRegularExpression(pattern: "\(Self.notWordBefore)(?:\(alt(f.replyPhrasesEn)))\(Self.notWordAfter)", options: .caseInsensitive)
-        trailingNoise = try NSRegularExpression(pattern: "[\\s*_`)\\]\"'”»]+$")
-    }
-
-    public func endsWithQuestion(_ text: String) -> Bool {
-        let ns = text as NSString
-        let trimmed = trailingNoise.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: ns.length), withTemplate: "")
-        return trimmed.hasSuffix("?")
+        let sources = ["\(Self.notWordBefore)(?:\(alt(f.askWords)))\(Self.notWordAfter)",
+                       "\(Self.clauseStart)(?:\(alt(f.askClauseStart)))\(Self.notWordAfter)"] + f.askPatterns
+        asks = try sources.map { try NSRegularExpression(pattern: $0, options: [.caseInsensitive, .anchorsMatchLines]) }
+        notProse = try [("```[\\s\\S]*?```", ""), (#"\]\([^)\n]{0,2000}\)"#, "]"), (#"https?://\S*[^\s?.,;:!)]"#, "")]
+            .map { (try NSRegularExpression(pattern: $0.0), $0.1) }
     }
 
     public func asksForReply(_ text: String?) -> Bool {
         guard let text else { return false }
-        let ns = text as NSString
-        // Same as JS `text.slice(-400)`: the last 400 UTF-16 units, not 400 characters.
-        let tail = ns.length > tailChars ? ns.substring(from: ns.length - tailChars) : text
-        let range = NSRange(location: 0, length: (tail as NSString).length)
-        return endsWithQuestion(text)
-            || callToAction.firstMatch(in: tail, range: range) != nil
-            || callToActionEn.firstMatch(in: tail, range: range) != nil
+        let full = { (s: String) in NSRange(location: 0, length: (s as NSString).length) }
+        let prose = notProse.reduce(text) { $1.0.stringByReplacingMatches(in: $0, range: full($0), withTemplate: $1.1) }
+        // Same as JS `prose.slice(-400)`: the last 400 UTF-16 units, not 400 characters.
+        let ns = prose as NSString
+        let tail = ns.length > tailChars ? ns.substring(from: ns.length - tailChars) : prose
+        return asks.contains { $0.firstMatch(in: tail, range: full(tail)) != nil }
     }
 
     public func autoColumn(_ t: ThreadState) -> String {
@@ -90,9 +89,10 @@ public struct ColumnRules: Sendable {
         return "todo"
     }
 
-    /// A move applies only while the automatic column is still the one it was made against.
-    public static func applyOverride(auto: String, move: ManualMove?) -> String {
-        guard let move, move.autoColumnAtMove == auto, columnIDs.contains(move.column) else { return auto }
+    /// A move lasts for one round: until the automatic column changes, or a new run or request starts.
+    public static func applyOverride(auto: String, move: ManualMove?, round: String?) -> String {
+        guard let move, move.autoColumnAtMove == auto, move.round == nil || move.round == round,
+              columnIDs.contains(move.column) else { return auto }
         return move.column
     }
 }

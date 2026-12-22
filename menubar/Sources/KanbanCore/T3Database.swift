@@ -11,9 +11,11 @@ public struct T3Thread: Equatable, Sendable {
     public let pendingRequest: Bool
     public let runStatus: String?
     public let lastAssistantText: String?
+    /// Changes with every new run or open request (see `threads.sql`); limits a manual move to one round.
+    public let round: String?
 
     public init(id: String, projectId: String, projectName: String, settled: Bool, snoozed: Bool,
-                pendingRequest: Bool, runStatus: String?, lastAssistantText: String?) {
+                pendingRequest: Bool, runStatus: String?, lastAssistantText: String?, round: String? = nil) {
         self.id = id
         self.projectId = projectId
         self.projectName = projectName
@@ -22,6 +24,7 @@ public struct T3Thread: Equatable, Sendable {
         self.pendingRequest = pendingRequest
         self.runStatus = runStatus
         self.lastAssistantText = lastAssistantText
+        self.round = round
     }
 
     public var state: ThreadState {
@@ -101,7 +104,8 @@ public enum T3Database {
                 snoozed: text("snoozedUntil").flatMap(parseDate).map { $0 > now } ?? false,
                 pendingRequest: int("pendingRequest") == 1,
                 runStatus: text("runStatus"),
-                lastAssistantText: text("lastAssistantText")
+                lastAssistantText: text("lastAssistantText"),
+                round: text("round")
             ))
         }
         return threads

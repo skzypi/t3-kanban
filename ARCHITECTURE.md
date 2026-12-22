@@ -34,7 +34,7 @@ board window starts the server again when it becomes the key window).
 | Idle exit | `src/idle.js` | Exits the server after `T3K_IDLE_EXIT_MS` without requests (only set by the app). |
 | Overrides | `src/overrides.js` | Manual moves in a JSON file in the data folder. |
 | Request guard | `src/guard.js` | Accepts only `localhost`/`127.0.0.1` Host headers and same-origin JSON POSTs (blocks DNS rebinding and cross-site requests). |
-| Server | `server.js` | No dependencies. `GET /api/board`, `POST /api/override`, static files from `public/`. Listens on `127.0.0.1` only. |
+| Server | `server.js` | No dependencies. `GET /api/board`, `POST /api/override`, static files from `public/`, the Jost font from `menubar/Resources`. Listens on `127.0.0.1` only. |
 | Board UI | `public/` | Plain HTML/CSS/JS. Polls `/api/board` every 5 s while visible. `?view=compact` is the popover layout (`compact-model.js`). |
 | Menu bar app | `menubar/` | Swift package. `KanbanCore` = logic without UI, fully unit tested. `T3KanbanApp` = AppKit shell. |
 
@@ -58,7 +58,7 @@ board window starts the server again when it becomes the key window).
 
 - The query is `src/threads.sql` and the rules are `src/column-rules.json`; the app reads both from `repoPath` on every poll.
 - `test/fixtures/columns-cases.json` (incl. Polish words and the 400-character tail) and `test/fixtures/t3-fixture.sql` + `.expected.json` run in both `npm test` and `swift test`.
-- JS `\b` is ASCII-only; the Swift port emulates it with `(?<![A-Za-z0-9_])`, and counts the tail in UTF-16 units like `slice(-400)`.
+- Word boundaries are written as `(?<![\p{L}\p{N}_])` / `(?![\p{L}\p{N}_])` (JS `\b` does not know Polish letters); the tail is counted in UTF-16 units like `slice(-400)`.
 - When T3 is closed its `-shm` file may be gone; Apple's SQLite then cannot open the WAL database read only, so the app reads it with `immutable=1` (Node's bundled SQLite creates the `-shm` file instead).
 
 ## Columns
@@ -68,10 +68,14 @@ board window starts the server again when it becomes the key window).
 1. Closed in T3 (`settledOverride` 1, or `settledAt` set and no `settledOverride` 0) → **Done** (only the last 7 days are shown).
 2. An open T3 request (approval, question; status `pending`) → **To answer**.
 3. Last run is active (`queued`, `preparing`, `starting`, `running`, `waiting`) → **In progress** (`W toku`).
-4. Last run finished (`completed`, `failed`, `interrupted`, `cancelled`, `rolled_back`): if the last assistant message asks for a reply (ends with `?`, or a call to answer in its last 400 characters, English and Polish) → **To answer**, otherwise → **To react**.
+4. Last run finished (`completed`, `failed`, `interrupted`, `cancelled`, `rolled_back`): if the end of the last assistant message asks for a reply (see below) → **To answer**, otherwise → **To react**.
 5. Anything else (never run) → **To do**.
 
-A manual move (drag) is stored with the automatic column at that moment; it applies only while the automatic column stays the same, so a new T3 state wins.
+"Asks for a reply" looks at the last 400 characters, after removing links and code blocks. Everything is in `src/column-rules.json`: `askWords` count as whole words anywhere ("odpisz", "let me know"), `askClauseStart` only where an order can start ("Pick one", "please confirm", not "I can confirm"), `askPatterns` are regular expressions valid in both JS and ICU (a question ending its line, a question followed by at most two sentences, "czekam na Twoją…", "Odpowiedź: D1 A"). `replyPhrasesPl` / `replyPhrasesEn` are read only by apps up to 0.4.1, which decode the same file; do not remove them while such an app may read a newer checkout.
+
+A manual move (drag) lasts for one round of the session. It is stored with the automatic column and the `round` from `threads.sql` (number of the last run + id of the open request); when either changes, the T3 state wins again. Moves saved by older versions have no round and follow the column only.
+
+A session whose last run failed or was interrupted / cancelled gets a tag on its card ("błąd", "przerwana"); the column does not change.
 
 Subagent threads, archived and deleted threads are hidden. Snoozed threads are hidden unless "show snoozed" is on.
 
@@ -94,6 +98,6 @@ Subagent threads, archived and deleted threads are hidden. Snoozed threads are h
 - **Server on demand.** The icon reads SQLite directly; Node (~50 MB) runs only while a board is in use.
 - **Web board reused in the popover.** The popover shows the same page in compact mode instead of a second native UI.
 - **Logic separate from UI.** Column rules, counts and server decisions are pure and tested; AppKit and DOM code only display them.
-- **Heuristic "To answer".** Detecting a question in text gives some false positives; a drag fixes a card, and the fix holds until T3's state changes.
+- **Heuristic "To answer".** Detecting a question in text gives some false positives; a drag fixes a card, and the fix holds for the current round of the session.
 
 Known limitations are listed in the [README](README.md#known-limitations).
