@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COMPACT_ORDER, compactSections, projectOptions, resolveProject } from '../public/compact-model.js';
+import { COMPACT_ORDER, compactSections, matchesSearch, projectFromHash, projectOptions, resolveProject } from '../public/compact-model.js';
 
 const columns = [
-  { id: 'todo', label: 'To do' },
-  { id: 'answer', label: 'To answer' },
+  { id: 'todo', label: 'Do zrobienia' },
+  { id: 'answer', label: 'Do odpowiedzi' },
   { id: 'progress', label: 'W toku' },
-  { id: 'react', label: 'To react' },
-  { id: 'done', label: 'Done' },
+  { id: 'react', label: 'Do reakcji' },
+  { id: 'done', label: 'Gotowe' },
 ];
 const card = (id, projectId, column, updatedAt, snoozed = false) => ({ id, projectId, projectName: projectId.toUpperCase(), title: id, column, updatedAt, snoozed });
 const board = {
@@ -33,7 +33,7 @@ test('compactSections orders answer, react, progress, todo and drops done', () =
   const s = compactSections(board, null);
   assert.deepEqual(COMPACT_ORDER, ['answer', 'react', 'progress', 'todo']);
   assert.deepEqual(s.map((x) => x.id), ['answer', 'react', 'progress', 'todo']);
-  assert.deepEqual(s.map((x) => x.label), ['To answer', 'To react', 'W toku', 'To do']);
+  assert.deepEqual(s.map((x) => x.label), ['Do odpowiedzi', 'Do reakcji', 'W toku', 'Do zrobienia']);
   assert.ok(!s.flatMap((x) => x.cards).some((c) => c.id === 'c1'));
 });
 
@@ -49,9 +49,9 @@ test('compactSections sorts newest first', () => {
   assert.deepEqual(s[0].cards.map((c) => c.id), ['b2', 'a1', 'b1']);
 });
 
-test('projectOptions puts MAIN first with summed counts', () => {
+test('projectOptions puts all projects first with summed counts', () => {
   const o = projectOptions(board.projects);
-  assert.deepEqual(o[0], { id: null, name: 'MAIN', answer: 3, react: 1 });
+  assert.deepEqual(o[0], { id: null, name: 'Wszystkie projekty', answer: 3, react: 1 });
   assert.deepEqual(o.slice(1).map((p) => p.id), ['b', 'a']);
   assert.ok(!o.some((p) => p.id === 'c'));
 });
@@ -66,4 +66,16 @@ test('projectOptions keeps the selected project even with no open cards', () => 
   const o = projectOptions(board.projects, 'c');
   assert.ok(o.some((p) => p.id === 'c'));
   assert.ok(!projectOptions(board.projects, 'b').some((p) => p.id === 'c'));
+});
+
+test('projectFromHash survives a malformed link', () => {
+  assert.equal(projectFromHash('#p=a%20b'), 'a b');
+  assert.equal(projectFromHash('#p=%'), null);
+  assert.equal(projectFromHash(''), null);
+});
+
+test('matchesSearch: title and project, all words, no case or accents', () => {
+  const c = { title: 'Popraw źródło danych', projectName: 'Łódź' };
+  for (const q of ['', ' ', 'POPRAW', 'zrodlo', 'źródło', 'lodz popraw', 'dan']) assert.equal(matchesSearch(c, q), true, q);
+  for (const q of ['popraw sklep', 'x']) assert.equal(matchesSearch(c, q), false, q);
 });

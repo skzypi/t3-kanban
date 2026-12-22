@@ -61,7 +61,7 @@ final class BoardWindowController: NSObject, NSWindowDelegate {
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = Theme.bg
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 640, height: 420)
+        window.minSize = NSSize(width: 480, height: 420)
         window.contentView = web
         window.delegate = self
         window.center()

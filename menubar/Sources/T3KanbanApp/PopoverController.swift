@@ -94,7 +94,7 @@ final class PopoverController: NSViewController, NSPopoverDelegate {
         let full = FlatButton("Pełna tablica", target: self, action: #selector(openFullBoard))
         let gearButton = SymbolButton(symbol: "gearshape", label: "Ustawienia", target: self, action: #selector(toggleSettings))
         gear = gearButton
-        let signature = NSTextField(labelWithAttributedString: Theme.caps("Powered by LORD", size: 9, weight: .medium, color: Theme.line.blended(withFraction: 0.35, of: Theme.muted) ?? Theme.muted, kern: 2))
+        let signature = NSTextField(labelWithAttributedString: Theme.caps("Powered by LORD", size: 9, weight: .medium, color: Theme.muted, kern: 2))
         self.signature = signature
 
         let bar = NSView()

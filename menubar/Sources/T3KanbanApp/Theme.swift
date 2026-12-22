@@ -8,6 +8,8 @@ enum Theme {
     static let line = NSColor(srgbRed: 0x2a / 255, green: 0x2a / 255, blue: 0x30 / 255, alpha: 1)
     static let text = NSColor(srgbRed: 0xec / 255, green: 0xec / 255, blue: 0xf1 / 255, alpha: 1)
     static let muted = NSColor(srgbRed: 0x8b / 255, green: 0x8b / 255, blue: 0x96 / 255, alpha: 1)
+    /// Unavailable controls: dimmer than `muted`, still readable (3.7:1 on `bg`).
+    static let disabled = NSColor(srgbRed: 0x6c / 255, green: 0x6c / 255, blue: 0x76 / 255, alpha: 1)
     static let red = NSColor(srgbRed: 0xff / 255, green: 0x3b / 255, blue: 0x3b / 255, alpha: 1)
 
     private static var registered = false
@@ -55,7 +57,6 @@ final class FlatButton: NSButton {
         self.action = action
         isBordered = false
         wantsLayer = true
-        focusRingType = .none
         if outlined {
             layer?.borderWidth = 1
             layer?.borderColor = Theme.red.cgColor
@@ -73,7 +74,7 @@ final class FlatButton: NSButton {
     override var isEnabled: Bool { didSet { refresh() } }
 
     private func refresh() {
-        let color = !isEnabled ? Theme.line : (hovering || outlined ? hoverColor : restColor)
+        let color = !isEnabled ? Theme.disabled : (hovering || outlined ? hoverColor : restColor)
         attributedTitle = Theme.caps(label, color: color)
         layer?.backgroundColor = (outlined && hovering) ? Theme.red.withAlphaComponent(0.15).cgColor : nil
     }
@@ -100,7 +101,6 @@ final class SymbolButton: NSButton {
         self.target = target
         self.action = action
         isBordered = false
-        focusRingType = .none
         imagePosition = .imageOnly
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))

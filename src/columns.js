@@ -6,11 +6,11 @@ const RULES = JSON.parse(readFileSync(new URL('./column-rules.json', import.meta
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const COLUMNS = [
-  { id: 'todo', label: 'To do' },
-  { id: 'answer', label: 'To answer' },
+  { id: 'todo', label: 'Do zrobienia' },
+  { id: 'answer', label: 'Do odpowiedzi' },
   { id: 'progress', label: 'W toku' },
-  { id: 'react', label: 'To react' },
-  { id: 'done', label: 'Done' },
+  { id: 'react', label: 'Do reakcji' },
+  { id: 'done', label: 'Gotowe' },
 ];
 
 const ACTIVE = new Set(RULES.activeRunStatuses);

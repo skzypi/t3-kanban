@@ -154,7 +154,7 @@ final class SettingsView: NSView {
         updateState.textColor = Theme.text
         updateState.preferredMaxLayoutWidth = 372
         updateNote.font = Theme.font(11, .regular)
-        updateNote.textColor = Theme.muted.withAlphaComponent(0.7)
+        updateNote.textColor = Theme.muted
         updateNote.preferredMaxLayoutWidth = 372
 
         updateButton = FlatButton("Aktualizuj", outlined: true, target: self, action: #selector(startUpdate))
@@ -281,6 +281,7 @@ final class ChoiceRow<Value: Equatable>: NSStackView {
         for (i, option) in options.enumerated() {
             let b = ChoiceButton(option.0, target: self, action: #selector(choose(_:)))
             b.tag = i
+            b.setAccessibilityLabel("\(title): \(option.0)")
             b.isEnabled = enabled
             buttons.append(b)
             choices.addArrangedSubview(b)
@@ -290,7 +291,7 @@ final class ChoiceRow<Value: Equatable>: NSStackView {
         if let hint {
             let h = NSTextField(labelWithString: hint)
             h.font = Theme.font(11, .regular)
-            h.textColor = Theme.muted.withAlphaComponent(0.7)
+            h.textColor = Theme.muted
             h.lineBreakMode = .byWordWrapping
             h.maximumNumberOfLines = 3
             h.preferredMaxLayoutWidth = 372
@@ -328,10 +329,10 @@ final class ChoiceButton: NSButton {
         self.target = target
         self.action = action
         isBordered = false
-        focusRingType = .none
         wantsLayer = true
         underline.backgroundColor = Theme.red.cgColor
         layer?.addSublayer(underline)
+        setAccessibilityRole(.radioButton)
         refresh()
     }
 
@@ -350,9 +351,10 @@ final class ChoiceButton: NSButton {
     }
 
     private func refresh() {
-        let color: NSColor = !isEnabled ? Theme.line : (isChosen || hovering ? Theme.text : Theme.muted)
+        let color: NSColor = !isEnabled ? Theme.disabled : (isChosen || hovering ? Theme.text : Theme.muted)
         attributedTitle = Theme.caps(label, size: 11, weight: isChosen ? .semibold : .medium, color: color)
         underline.isHidden = !isChosen
+        setAccessibilityValue(isChosen)
         invalidateIntrinsicContentSize()
     }
 

@@ -35,7 +35,7 @@ board window starts the server again when it becomes the key window).
 | Overrides | `src/overrides.js` | Manual moves in a JSON file in the data folder. |
 | Request guard | `src/guard.js` | Accepts only `localhost`/`127.0.0.1` Host headers and same-origin JSON POSTs (blocks DNS rebinding and cross-site requests). |
 | Server | `server.js` | No dependencies. `GET /api/board`, `POST /api/override`, static files from `public/`, the Jost font from `menubar/Resources`. Listens on `127.0.0.1` only. |
-| Board UI | `public/` | Plain HTML/CSS/JS. Polls `/api/board` every 5 s while visible. `?view=compact` is the popover layout (`compact-model.js`). |
+| Board UI | `public/` | Plain HTML/CSS/JS. Polls `/api/board` every 5 s while visible. `?view=compact` is the popover layout. Pure logic (sections, project list, search) is in `compact-model.js`. A refresh updates existing card nodes instead of rebuilding the page, so focus and a half-finished click survive it. |
 | Menu bar app | `menubar/` | Swift package. `KanbanCore` = logic without UI, fully unit tested. `T3KanbanApp` = AppKit shell. |
 
 ### Menu bar app
@@ -65,11 +65,11 @@ board window starts the server again when it becomes the key window).
 
 `autoColumn` in `src/columns.js`, first match wins:
 
-1. Closed in T3 (`settledOverride` 1, or `settledAt` set and no `settledOverride` 0) → **Done** (only the last 7 days are shown).
-2. An open T3 request (approval, question; status `pending`) → **To answer**.
+1. Closed in T3 (`settledOverride` 1, or `settledAt` set and no `settledOverride` 0) → **Gotowe** (done) (only the last 7 days are shown).
+2. An open T3 request (approval, question; status `pending`) → **Do odpowiedzi** (answer).
 3. Last run is active (`queued`, `preparing`, `starting`, `running`, `waiting`) → **In progress** (`W toku`).
-4. Last run finished (`completed`, `failed`, `interrupted`, `cancelled`, `rolled_back`): if the end of the last assistant message asks for a reply (see below) → **To answer**, otherwise → **To react**.
-5. Anything else (never run) → **To do**.
+4. Last run finished (`completed`, `failed`, `interrupted`, `cancelled`, `rolled_back`): if the end of the last assistant message asks for a reply (see below) → **Do odpowiedzi**, otherwise → **Do reakcji** (react).
+5. Anything else (never run) → **Do zrobienia** (todo).
 
 "Asks for a reply" looks at the last 400 characters, after removing links and code blocks. Everything is in `src/column-rules.json`: `askWords` count as whole words anywhere ("odpisz", "let me know"), `askClauseStart` only where an order can start ("Pick one", "please confirm", not "I can confirm"), `askPatterns` are regular expressions valid in both JS and ICU (a question ending its line, a question followed by at most two sentences, "czekam na Twoją…", "Odpowiedź: D1 A"). `replyPhrasesPl` / `replyPhrasesEn` are read only by apps up to 0.4.1, which decode the same file; do not remove them while such an app may read a newer checkout.
 

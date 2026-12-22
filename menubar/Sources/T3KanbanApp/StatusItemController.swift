@@ -12,6 +12,14 @@ final class StatusItemController: NSObject {
     /// The icon's button, to show the popover from elsewhere (a notification click).
     var button: NSStatusBarButton? { item.button }
 
+    /// Yellow on a dark menu bar, dark amber on a light one (yellow on white is about 1.5:1).
+    private static let reactColor = NSColor(name: nil) { appearance in
+        switch appearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]) {
+        case .darkAqua, .vibrantDark: return .systemYellow
+        default: return NSColor(srgbRed: 0x8f / 255, green: 0x5a / 255, blue: 0, alpha: 1)
+        }
+    }
+
     override init() {
         super.init()
         item.button?.target = self
@@ -57,10 +65,10 @@ final class StatusItemController: NSObject {
         case let .dot(answer):
             let dot = NSFont.systemFont(ofSize: 9)
             return NSAttributedString(string: " ●", attributes: [.font: dot, .baselineOffset: 1,
-                                                                 .foregroundColor: answer ? NSColor.systemRed : NSColor.systemYellow])
+                                                                 .foregroundColor: answer ? NSColor.systemRed : Self.reactColor])
         case let .counters(answer, react):
             let out = NSMutableAttributedString()
-            for (value, color) in [(answer, NSColor.systemRed), (react, NSColor.systemYellow)] {
+            for (value, color) in [(answer, NSColor.systemRed), (react, Self.reactColor)] {
                 guard let value else { continue }
                 out.append(NSAttributedString(string: " \(value)", attributes: [.font: font, .foregroundColor: color]))
             }

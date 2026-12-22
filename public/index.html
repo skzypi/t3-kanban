@@ -9,12 +9,13 @@
 <body>
   <header>
     <div class="brand">T3 <span>Kanban</span></div>
-    <nav id="tabs" aria-label="Projekty"></nav>
     <div id="picker" class="picker">
       <button id="pickerBtn" type="button" aria-haspopup="listbox" aria-expanded="false"></button>
-      <div id="pickerList" role="listbox" hidden></div>
+      <div id="pickerList" role="listbox" aria-label="Projekty" hidden></div>
     </div>
+    <input id="search" type="search" placeholder="Szukaj (/)" aria-label="Szukaj w tytułach i projektach" autocomplete="off" spellcheck="false">
     <label class="toggle"><input type="checkbox" id="showSnoozed"> pokaż odłożone</label>
+    <nav id="jump" aria-label="Przejdź do kolumny"></nav>
   </header>
   <div id="banner" hidden></div>
   <div id="notice" role="alert" hidden></div>

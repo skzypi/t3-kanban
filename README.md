@@ -5,7 +5,7 @@ A kanban board for your [T3 Code](https://t3.codes) sessions, with a macOS menu 
 
 - Menu bar icon: **red** number = sessions waiting for your answer, **yellow** = finished and waiting for your reaction, **!** = T3's data cannot be read (details in the popover).
 - Click the icon: compact board with a project picker. Click a card to open the session in your browser.
-- **Pełna tablica** (full board) opens in an app window, or in your browser if you prefer; it is also at <http://localhost:3780>. Drag cards between columns to fix the automatic sorting.
+- **Pełna tablica** (full board) opens in an app window, or in your browser if you prefer; it is also at <http://localhost:3780>. Drag cards between columns (or Shift + ← → on a focused card) to fix the automatic sorting; "cofnij" on the card undoes it. Search with `/`.
 - The full board opens by itself every time T3 Code starts (you can turn this off in the settings).
 - **⚙** in the popover footer: settings (see [Settings](#settings-and-files)).
 - Read-only: T3's database is never modified. Everything stays on your Mac, except one anonymous update check (below).
@@ -37,13 +37,13 @@ Turn on **Tablica z telefonu (przez T3)** in ⚙. The board server then never go
 
 | Column | When |
 |---|---|
-| **To answer** | T3 waits for your approval/answer, or the agent's last message asks you something ("?", "let me know", "choose", "confirm"… and Polish equivalents) |
+| **Do odpowiedzi** (to answer) | T3 waits for your approval/answer, or the agent's last message asks you something ("?", "let me know", "choose", "confirm"… and Polish equivalents) |
 | **W toku** (in progress) | the agent is working |
-| **To react** | the agent finished, nothing asked; a failed or interrupted run has a tag on its card ("błąd", "przerwana") |
-| **To do** | sessions never run, or moved there by hand |
-| **Done** | sessions closed in T3 (last 7 days) |
+| **Do reakcji** (to react) | the agent finished, nothing asked; a failed or interrupted run has a tag on its card ("błąd", "przerwana") |
+| **Do zrobienia** (to do) | sessions never run, or moved there by hand |
+| **Gotowe** (done) | sessions closed in T3 (last 7 days) |
 
-Dragging a card fixes one round: when the agent starts working again, the session goes back to automatic sorting.
+Dragging a card fixes one round: when the agent starts working again, the session goes back to automatic sorting. Moving a card to **Gotowe** does not close the session in T3.
 
 ## Settings and files
 
